@@ -30,7 +30,7 @@ internal sealed class UeberDialog : Form
         t.Controls.Add(Absatz("Kompatibel mit OctoPrint. AshtaPrint gehört nicht zum OctoPrint-Projekt und wird nicht von ihm unterstützt.", 10));
         t.Controls.Add(Verweis("OctoPrint is a registered trademark.", "https://octoprint.org"));
         t.Controls.Add(Absatz("Falls dein Benchy sinkt, dein Filament streikt oder die Welt untergeht: AshtaPrint war's nicht. Deshalb gibt es auch keine Gewährleistung.", 12));
-        var ernst = Absatz("Im Ernst: AshtaPrint macht nur Vorschläge, die Entscheidung triffst du. Lass den Drucker nicht unbeaufsichtigt laufen. Es gilt die GPL 2, ohne Gewährleistung, soweit gesetzlich zulässig.", 0);
+        var ernst = Absatz("Im Ernst: AshtaPrint macht nur Vorschläge, die Entscheidung triffst du. Lass den Drucker nicht unbeaufsichtigt laufen. Im Übrigen gelten die Regelungen der GPL 2.", 0);
         ernst.Font = new Font(Font, FontStyle.Italic);
         t.Controls.Add(ernst);
         Disposed += (_, _) => { logo.Image?.Dispose(); titel.Font.Dispose(); ernst.Font.Dispose(); };

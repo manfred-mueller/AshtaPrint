@@ -40,7 +40,7 @@ Release: `.\publish-release.ps1` testet, baut das Setup und legt auf GitHub eine
 
 Falls dein Benchy sinkt, dein Filament streikt oder die Welt untergeht: AshtaPrint war's nicht. Deshalb gibt es auch keine Gewährleistung.
 
-*Im Ernst: AshtaPrint macht nur Vorschläge, die Entscheidung triffst du. Lass den Drucker nicht unbeaufsichtigt laufen. Es gilt die [GPL 2](LICENSE), ohne Gewährleistung, soweit gesetzlich zulässig.*
+*Im Ernst: AshtaPrint macht nur Vorschläge, die Entscheidung triffst du. Lass den Drucker nicht unbeaufsichtigt laufen. Im Übrigen gelten die Regelungen der [GPL 2](LICENSE).*
 
 ## Marken
 
