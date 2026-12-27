@@ -15,7 +15,7 @@
       - .NET SDK 10             winget install --id Microsoft.DotNet.SDK.10
       - Inno Setup, iscc im PATH
       - GitHub CLI, angemeldet  winget install --id GitHub.cli, dann gh auth login
-      - SignTool "Certum" in Inno Setup eingerichtet (sonst -NoSign)
+      - signtool aus dem Windows SDK und das Certum-Zertifikat (sonst -NoSign)
 
     Die Version steht nur an einer Stelle: <Version> in App\App.csproj.
     Das Setup-Skript uebernimmt sie, CHANGELOG.md braucht einen Abschnitt dazu.
@@ -72,6 +72,18 @@ foreach ($tool in $tools) {
     if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
         throw "'$tool' nicht gefunden. Voraussetzungen stehen oben in diesem Skript. " +
               "Nach dem Installieren PowerShell neu starten."
+    }
+}
+
+# signtool steht oft nicht im PATH, dann die neueste Fassung aus dem Windows SDK.
+if (-not $NoSign) {
+    $signtool = (Get-Command 'signtool.exe' -ErrorAction SilentlyContinue).Source
+    if (-not $signtool) {
+        $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+            Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1 -ExpandProperty FullName
+    }
+    if (-not $signtool) {
+        throw "signtool.exe nicht gefunden (Windows SDK). Ohne Signatur bauen: -NoSign"
     }
 }
 
@@ -169,7 +181,13 @@ if (-not $exeVersion.StartsWith($version)) {
 
 Write-Host "`nBaue das Setup..." -ForegroundColor Cyan
 $isccArgs = @("/DMyAppVersion=$version")
-if (-not $NoSign) { $isccArgs += '/DSignieren' }
+if (-not $NoSign) {
+    # Inno Setup signiert damit Programm, Deinstallation und Setup.
+    # $q steht bei Inno fuer ein Anfuehrungszeichen, $f fuer die Datei.
+    $isccArgs += '/DSignieren'
+    $isccArgs += '/SAshtaPrint=$q' + $signtool + '$q sign /a /n $qOpen Source Developer Manfred Mueller$q ' +
+                 '/t http://time.certum.pl/ /fd sha256 /v $f'
+}
 Invoke-Tool { iscc @isccArgs 'Installer\InstallScript.iss' } 'iscc ist fehlgeschlagen'
 
 if (-not (Test-Path $setup)) { throw "iscc lief durch, aber das Setup fehlt: $setup" }

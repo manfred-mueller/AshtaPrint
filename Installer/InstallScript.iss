@@ -18,6 +18,12 @@
   #error Version der Exe passt nicht zu MyAppVersion.
 #endif
 
+#ifdef Signieren
+  #define Signatur " signonce"
+#else
+  #define Signatur ""
+#endif
+
 [Setup]
 ; Diese Kennung nie ändern, daran erkennt Windows die installierte Fassung.
 AppId={{7E0C1B52-6B0E-4C0B-9A53-2D8F4A61C8A8}
@@ -50,7 +56,8 @@ WizardStyle=modern
 Compression=lzma
 SolidCompression=yes
 #ifdef Signieren
-SignTool=Certum
+; Der Befehl dazu kommt von publish-release.ps1.
+SignTool=AshtaPrint
 #endif
 
 [Languages]
@@ -58,7 +65,7 @@ Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [Files]
-Source: "{#MyAppExeSource}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#MyAppExeSource}"; DestDir: "{app}"; Flags: ignoreversion{#Signatur}
 
 [Tasks]
 ; Ohne "Flags: unchecked", sonst fehlt das Symbol bei stiller Installation.
