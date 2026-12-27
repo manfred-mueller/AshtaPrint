@@ -21,7 +21,7 @@ internal sealed class UeberDialog : Form
         t.Controls.Add(titel);
         // Hinter einem Pluszeichen steht nur die Kennung des Quellcode-Stands.
         t.Controls.Add(Absatz("Version " + Application.ProductVersion.Split('+')[0], 0));
-        t.Controls.Add(Absatz("© 2026 Manfred Mueller. Freie Software unter der GNU General Public License, Version 2.", 10));
+        t.Controls.Add(Absatz("© 2026 Manfred Mueller\nLizenziert unter der GNU General Public License, Version 2.", 10));
         t.Controls.Add(Verweis("Webseite", "https://manfred-mueller.org/AshtaPrint/"));
         t.Controls.Add(Verweis("Quellcode auf GitHub", "https://github.com/manfred-mueller/AshtaPrint"));
         t.Controls.Add(Verweis("Lizenztext", "https://github.com/manfred-mueller/AshtaPrint/blob/main/LICENSE"));
