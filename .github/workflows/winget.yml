@@ -6,6 +6,12 @@ name: WinGet veroeffentlichen
 # Standardmaessig AUS. Zum Einschalten braucht es:
 #   1. Das Paket muss es bei WinGet schon geben. Erste Einreichung von Hand:
 #      wingetcreate new <Download-URL des Setups>
+#      Angaben dafuer:
+#        PackageIdentifier: ManfredMueller.AshtaPrint
+#        Publisher:         Manfred Mueller
+#        Moniker:           ashtaprint
+#        Tags:              3d-printing, 3d-printer, 3d-druck, octoprint,
+#                           ender-3, gcode, ai, gemini
 #   2. Secret WINGET_TOKEN (Settings > Secrets and variables > Actions)
 #   3. Variable WINGET_AKTIV mit dem Wert true (gleiche Seite, Reiter Variables)
 
