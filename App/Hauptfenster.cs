@@ -15,6 +15,9 @@ internal sealed class Hauptfenster : Form
     private readonly Button _verbinden = new() { Text = "Verbinden", AutoSize = true };
     private readonly Label _status = new() { AutoSize = true, Margin = new Padding(3, 8, 3, 8) };
     private readonly ComboBox _filament = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
+    private readonly ComboBox _drucker = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
+    private readonly Button _eigener = new() { Text = "Eigener Drucker …", AutoSize = true };
+    private readonly Button _erklaeren = new() { Text = "Fehler erklären …", AutoSize = true };
     private readonly Button _vomPc = new() { Text = "Datei vom PC prüfen …", AutoSize = true };
     private readonly Button _vomPi = new() { Text = "Gewählte Datei in OctoPrint prüfen", AutoSize = true, Enabled = false };
     private readonly Label _dateiKopf = new() { AutoSize = true, Margin = new Padding(3, 8, 3, 8), Text = "Noch keine Datei geprüft. Du kannst eine G-Code-Datei auch hierher ziehen." };
@@ -64,6 +67,15 @@ internal sealed class Hauptfenster : Form
             if (d.ShowDialog(this) == DialogResult.OK) await PruefePcAsync(d.FileName);
         };
         _vomPi.Click += async (_, _) => await PruefePiAsync();
+        _erklaeren.Click += (_, _) => FehlerErklaeren();
+        _eigener.Click += (_, _) => EigenerDrucker();
+        _drucker.SelectionChangeCommitted += (_, _) =>
+        {
+            if (_drucker.SelectedItem is not Drucker d || d == _e.Drucker) return;
+            _e.Drucker = d;
+            Speichern();
+            DruckerGeaendert();
+        };
         _filament.SelectedIndexChanged += (_, _) => { if (_info is not null) ZeigeBefunde(); _ki.Aktualisieren(); };
         _befunde.SelectedIndexChanged += (_, _) =>
             _erklaerung.Text = _befunde.SelectedItems.Count > 0 ? ((Befund)_befunde.SelectedItems[0].Tag!).Erklaerung : "";
@@ -82,7 +94,8 @@ internal sealed class Hauptfenster : Form
         });
         var m = new MenuStrip { Font = Font };
         m.Items.Add(new ToolStripMenuItem("&Datei", null, beenden));
-        m.Items.Add(new ToolStripMenuItem("&Hilfe", null, ueber));
+        var fehler = new ToolStripMenuItem("&Fehler erklären …", null, (_, _) => FehlerErklaeren());
+        m.Items.Add(new ToolStripMenuItem("&Hilfe", null, fehler, new ToolStripSeparator(), ueber));
         return m;
     }
 
@@ -98,16 +111,17 @@ internal sealed class Hauptfenster : Form
 
         _befunde.Columns.Add("Ergebnis", 110);
         _befunde.Columns.Add("Prüfung", 700);
-        var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 6 };
-        for (int i = 0; i < 4; i++) t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 7 };
+        for (int i = 0; i < 5; i++) t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         t.RowStyles.Add(new RowStyle(SizeType.Absolute, 90));
-        t.Controls.Add(Zeile(Text("OctoPrint-Adresse:"), _adresse, _verbinden), 0, 0);
+        t.Controls.Add(Zeile(Text("OctoPrint-Adresse:"), _adresse, _verbinden, _erklaeren), 0, 0);
         t.Controls.Add(_status, 0, 1);
-        t.Controls.Add(Zeile(Text("Filament:"), _filament, _vomPc, _vomPi), 0, 2);
-        t.Controls.Add(_dateiKopf, 0, 3);
-        t.Controls.Add(_befunde, 0, 4);
-        t.Controls.Add(_erklaerung, 0, 5);
+        t.Controls.Add(Zeile(Text("Drucker:"), _drucker, _eigener, Text("Filament:"), _filament), 0, 2);
+        t.Controls.Add(Zeile(_vomPc, _vomPi), 0, 3);
+        t.Controls.Add(_dateiKopf, 0, 4);
+        t.Controls.Add(_befunde, 0, 5);
+        t.Controls.Add(_erklaerung, 0, 6);
         return t;
     }
 
@@ -121,11 +135,43 @@ internal sealed class Hauptfenster : Form
         }
         _adresse.Text = _e.Adresse;
         foreach (var f in _e.Filamente) _filament.Items.Add(f);
+        FuelleDrucker();
         _filament.SelectedIndex = Math.Max(0, _e.Filamente.FindIndex(f => f.Name == _e.LetztesFilament));
 
         if (_e.Schluessel() is { } s) await NutzeAsync(_e.Adresse, s);
         else _status.Text = "Nicht verbunden. „Verbinden“ öffnet eine Bestätigung im Browser.";
         await WebAsync(_e.Adresse);
+    }
+
+    private void FuelleDrucker()
+    {
+        _drucker.Items.Clear();
+        foreach (var d in Drucker.Vorgaben) _drucker.Items.Add(d);
+        if (_e.EigenerDrucker is { } eigener) _drucker.Items.Add(eigener);
+        if (!_drucker.Items.Contains(_e.Drucker)) _drucker.Items.Add(_e.Drucker);
+        _drucker.SelectedItem = _e.Drucker;
+    }
+
+    private void EigenerDrucker()
+    {
+        using var d = new DruckerDialog(_e.EigenerDrucker ?? _e.Drucker with { Name = "Mein Drucker" });
+        if (d.ShowDialog(this) != DialogResult.OK) return;
+        _e.EigenerDrucker = _e.Drucker = d.Ergebnis;
+        Speichern();
+        FuelleDrucker();
+        DruckerGeaendert();
+    }
+
+    private void DruckerGeaendert()
+    {
+        if (_info is not null) ZeigeBefunde();
+        _ki.Aktualisieren();
+    }
+
+    private void FehlerErklaeren()
+    {
+        using var d = new FehlerDialog(_client, _letzter?.Fehler, _ende.Token);
+        d.ShowDialog(this);
     }
 
     private async Task WebAsync(string adresse)
@@ -233,7 +279,7 @@ internal sealed class Hauptfenster : Form
             var text = $"{s.ZustandDeutsch}   |   Düse {Grad(s.Duese, s.DueseSoll)}   |   Bett {Grad(s.Bett, s.BettSoll)}";
             if (s.Datei is not null) text += $"   |   {s.Datei}";
             if (s.Prozent is > 0 and < 100) text += $"   |   {s.Prozent:0} %, Rest {Regeln.Zeit(s.Rest)}";
-            if (!string.IsNullOrEmpty(s.Fehler)) text += $"\nFehler: {s.Fehler}";
+            if (!string.IsNullOrEmpty(s.Fehler)) text += $"\nFehler: {s.Fehler}\n„Fehler erklären“ sagt dir, was das bedeutet.";
             _status.Text = text;
             _vomPi.Enabled = s.DateiPfad is not null && s.DateiOrt == "local";
         }

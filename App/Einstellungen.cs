@@ -19,6 +19,9 @@ internal sealed class Einstellungen
     public string LetztesFilament { get; set; } = "PETG";
     public List<Filament> Filamente { get; set; } = Filament.Vorgaben();
     public Drucker Drucker { get; set; } = Drucker.Ender3Pro;
+    public Drucker? EigenerDrucker { get; set; }
+    /// <summary>Aufbau der Datei. Fehlt die Angabe, stammt sie aus 0.5 oder früher.</summary>
+    public int Stand { get; set; }
 
     public static string Ordner { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AshtaPrint");
@@ -30,9 +33,16 @@ internal sealed class Einstellungen
     /// <summary>Wirft bei einer beschädigten Datei, statt sie stillschweigend zu ersetzen.</summary>
     public static Einstellungen Laden()
     {
-        if (!File.Exists(Datei)) return new();
+        if (!File.Exists(Datei)) return new() { Stand = 2 };
         var e = JsonSerializer.Deserialize<Einstellungen>(File.ReadAllText(Datei)) ?? new();
         if (e.Filamente.Count == 0) e.Filamente = Filament.Vorgaben();
+        if (e.Stand < 2)
+        {
+            e.Filamente = Filament.Ergaenzt(e.Filamente);
+            e.Drucker = Drucker.Zugeordnet(e.Drucker);
+            if (!Drucker.Vorgaben.Contains(e.Drucker)) e.EigenerDrucker = e.Drucker;
+            e.Stand = 2;
+        }
         return e;
     }
 

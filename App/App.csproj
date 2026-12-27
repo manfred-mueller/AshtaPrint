@@ -10,7 +10,7 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <RootNamespace>AshtaPrint</RootNamespace>
     <AssemblyName>AshtaPrint</AssemblyName>
-    <Version>0.5.0</Version>
+    <Version>0.6.0</Version>
     <Company>Manfred Mueller</Company>
     <ApplicationIcon>AshtaPrint.ico</ApplicationIcon>
     <WebView2LoaderPreference>Static</WebView2LoaderPreference>

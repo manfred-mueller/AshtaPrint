@@ -185,4 +185,63 @@ public class ClientTests
     [InlineData("blob:http://octopi.local/1", false)]
     public void Links_nach_aussen_werden_erkannt(string ziel, bool aussen) =>
         Assert.Equal(aussen, OctoPrintClient.FuehrtNachAussen(OctoPrintClient.BasisAdresse("octopi.local"), ziel));
+
+    [Theory]
+    [InlineData("MINTEMP triggered, system stopped! Heater_ID: bed - Printer halted. kill() called!", "Temperatur zu niedrig gemessen", "Heizbett")]
+    [InlineData("Thermal Runaway, system stopped! Heater_ID: E0", "Temperatur außer Kontrolle", "Düse")]
+    [InlineData("THERMAL RUNAWAY\r\nPRINTER HALTED", "Temperatur außer Kontrolle", null)]
+    [InlineData("TMC CONNECTION ERROR", "Verbindung zu den Motortreibern gestört", null)]
+    [InlineData("Printer halted. kill() called!", "Drucker angehalten", null)]
+    [InlineData("Too many consecutive timeouts, printer still connected and alive?", "Drucker antwortet nicht mehr", null)]
+    public void Fehlermeldungen_werden_erkannt(string meldung, string titel, string? bauteil)
+    {
+        Assert.Equal(titel, Fehlerhilfe.Finde(meldung)?.Titel);
+        Assert.Equal(bauteil, Fehlerhilfe.Bauteil(meldung));
+    }
+
+    [Fact]
+    public void Jedes_Beispiel_fuehrt_zu_seiner_Erklaerung()
+    {
+        Assert.All(Fehlerhilfe.Bekannte, f => Assert.Same(f, Fehlerhilfe.Finde(f.Beispiel)));
+        Assert.Null(Fehlerhilfe.Finde("Irgendwas ganz anderes"));
+        Assert.Contains("kennt AshtaPrint nicht", Fehlerhilfe.Text("Irgendwas ganz anderes"));
+    }
+
+    [Fact]
+    public async Task Letzter_Fehler_aus_OctoPrint()
+    {
+        async Task<DruckerFehler?> Frage(HttpResponseMessage r)
+        {
+            var h = new Fake(_ => r);
+            using var c = new OctoPrintClient("octopi.local", "k", h);
+            var f = await c.LetzterFehlerAsync();
+            Assert.Equal("/api/printer/error", Assert.Single(h.Anfragen).RequestUri!.AbsolutePath);
+            return f;
+        }
+        Assert.Equal(new DruckerFehler("MINTEMP triggered", "cancel"), await Frage(J("""{"error":"MINTEMP triggered","reason":"firmware","consequence":"cancel"}""")));
+        Assert.Null(await Frage(J("""{"error":"","reason":""}""")));
+        Assert.Null(await Frage(J("{}", HttpStatusCode.NotFound)));
+    }
+
+    [Fact]
+    public void Alte_Einstellungen_werden_ergaenzt()
+    {
+        var eigen = new Filament("petg", 225, 245, 70, 80, 50);
+        Assert.Equal(["petg", "PLA", "TPU", "ABS"], Filament.Ergaenzt([eigen]).Select(f => f.Name));
+        Assert.Same(Drucker.Ender3Pro, Drucker.Zugeordnet(new("Ender-3 Pro", 220, 220, 250, 240)));
+        Assert.Equal("Ender-3 Pro (angepasst)", Drucker.Zugeordnet(new("Ender-3 Pro", 220, 220, 250, 280)).Name);
+        Assert.Equal(12, Drucker.Vorgaben.Select(d => d.Name).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task ABS_auf_dem_Ender_warnt_vor_zu_viel_Hitze()
+    {
+        var g = await GcodeInfo.LesenAsync(new MemoryStream(Encoding.UTF8.GetBytes("M140 S110\nM190 S110\nM104 S255\nM109 S255\nG28\n;LAYER:0\n")));
+        var abs = Filament.Vorgaben().Single(f => f.Name == "ABS");
+        var b = Regeln.Pruefen(g, abs, Drucker.Ender3Pro);
+        Assert.Contains(b, x => x.Stufe == Stufe.Warnung && x.Titel.StartsWith("Düse wird bis 255"));
+        Assert.Contains(b, x => x.Stufe == Stufe.Warnung && x.Titel.StartsWith("Bett soll 110"));
+        Assert.Contains(b, x => x.Titel == "Tipps für ABS");
+        Assert.DoesNotContain(Regeln.Pruefen(g, abs, Drucker.Vorgaben.Single(d => d.Name == "Prusa MK4S")), x => x.Stufe == Stufe.Warnung);
+    }
 }

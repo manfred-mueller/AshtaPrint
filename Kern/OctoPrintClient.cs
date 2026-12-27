@@ -130,6 +130,16 @@ public sealed class OctoPrintClient : IDisposable
             Text(j, "error"));
     }
 
+    /// <summary>Letzte Fehlermeldung, die OctoPrint kennt. Null, wenn es keine gibt oder OctoPrint zu alt dafür ist.</summary>
+    public async Task<DruckerFehler?> LetzterFehlerAsync(CancellationToken ct = default)
+    {
+        using var r = await _http.GetAsync("api/printer/error", ct);
+        if (r.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Conflict) return null;
+        Pruefen(r);
+        using var doc = JsonDocument.Parse(await r.Content.ReadAsStringAsync(ct));
+        return Text(doc.RootElement, "error") is { Length: > 0 } t ? new DruckerFehler(t, Text(doc.RootElement, "consequence")) : null;
+    }
+
     /// <summary>Druckdateien im Speicher des Pi, zuletzt gedruckte zuerst.</summary>
     public async Task<IReadOnlyList<PiDatei>> DateienAsync(CancellationToken ct = default)
     {

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0] - 2026-12-27
+
+### Features
+- **Fehler erklären.** Der neue Knopf im Tab „Assistent“ (auch unter „Hilfe“) übernimmt die letzte Fehlermeldung aus OctoPrint und sagt auf Deutsch, was sie bedeutet und was du prüfen kannst. Meldungen vom Drucker-Display lassen sich eintippen oder aus einer Liste wählen. Das geht ohne KI.
+- **Mehr Drucker.** Zwölf gängige Modelle von Creality, Prusa, Anycubic, Elegoo und Sovol stehen zur Auswahl. Für alle anderen gibt es „Eigener Drucker …“.
+- **TPU und ABS.** Beide Materialien haben eigene Temperaturbereiche und kurze Tipps.
+- **Bett-Temperatur geprüft.** AshtaPrint warnt, wenn eine Datei das Bett heißer will, als der Drucker kann.
+
 ## [0.5.0] - 2026-12-27
 
 ### Features

@@ -84,6 +84,8 @@ public static class KiTexte
         if (a.NeuerWert is not { } w) return null;
         if (a.Einstellung == Duese && w > d.DueseGrenze)
             return $"Vorsicht: {w:0} °C liegt über der eingetragenen Grenze von {d.DueseGrenze:0} °C für deinen Drucker.";
+        if (a.Einstellung == Bett && w > d.BettGrenze)
+            return $"Vorsicht: {w:0} °C liegt über der eingetragenen Grenze von {d.BettGrenze:0} °C für das Bett deines Druckers.";
         if (a.Einstellung == Duese && (w < f.DueseVon || w > f.DueseBis))
             return $"Vorsicht: {w:0} °C liegt außerhalb des Bereichs für {f.Name} ({f.DueseVon:0} bis {f.DueseBis:0} °C).";
         if (a.Einstellung == Bett && (w < f.BettVon || w > f.BettBis))
