@@ -9,6 +9,8 @@ Im Tab „KI“ beurteilt Google Gemini auf Wunsch das Foto eines Testdrucks und
 Dafür brauchst du einen [eigenen Schlüssel aus Google AI Studio](#eigenen-gemini-schlüssel-einrichten). Wählst du den passenden Druck aus der Liste vom Pi, kennt die KI auch deine Einstellungen. Gesendet wird erst auf Klick und nur, was die Vorschau zeigt.
 Fotos kannst du hineinziehen, auch direkt von einem per USB angeschlossenen Handy. Sie werden vorher verkleinert und von Metadaten wie dem Aufnahmeort befreit.
 
+**[Neueste Version herunterladen](https://github.com/manfred-mueller/AshtaPrint/releases/latest)** (64-Bit-Windows) · [Webseite](https://manfred-mueller.org/AshtaPrint/)
+
 ## Eigenen Gemini-Schlüssel einrichten
 
 Den Schlüssel brauchst du nur für den Tab „KI“. Alles andere geht ohne.
