@@ -1,0 +1,28 @@
+# Changelog
+
+## [0.5.0] - 2026-12-27
+
+### Features
+- **Logo und Programmsymbol.** Ein Kalmar mit acht Armen, zwei Fangarme halten den KI-Funken.
+- **Upload-Zeitpunkt in der Druckliste.** Kennt OctoPrint zu einer Datei keinen Druck, steht dort, wann sie hochgeladen wurde.
+
+## [0.4.0] - 2026-12-27
+
+### Features
+- **Druck vom Pi auswählen.** Der Tab „KI“ zeigt die Dateien aus OctoPrint. Einstellungen und Wandzahl des gewählten Drucks gehen mit an die KI.
+
+## [0.3.0] - 2026-12-27
+
+### Features
+- **Fotos direkt vom USB-Handy ziehen.**
+- **Bruch-Warnung auch aus der KI-Antwort.** Vorher erschien sie nur, wenn der Bruch im eigenen Text stand.
+
+## [0.2.0] - 2026-12-27
+
+### Features
+- **Tab „KI“.** Google Gemini beurteilt ein Foto des Drucks und schlägt genau eine Änderung vor. Feste Regeln prüfen den Vorschlag.
+
+## [0.1.0] - 2026-12-27
+
+### Features
+- **OctoPrint-Ansicht und G-Code-Prüfung.**

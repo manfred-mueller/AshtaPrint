@@ -55,3 +55,10 @@ CodeCoverage/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
+
+# Ausgabe von publish-release.ps1
+ausgabe/
+
+# Zugangsschluessel gehoeren nie ins Repository
+*api-key*
+*API-Key*

@@ -1,0 +1,76 @@
+﻿; Setup für AshtaPrint. Wird von publish-release.ps1 aufgerufen:
+;   iscc /DMyAppVersion=0.5.0 [/DSignieren] Installer\InstallScript.iss
+
+#define MyAppName "AshtaPrint"
+#define MyAppExeName MyAppName + ".exe"
+#define MyAppPublisher "NASS e.K."
+#define MyAppURL "https://github.com/manfred-mueller/AshtaPrint"
+#define MyAppExeSource "..\ausgabe\publish\" + MyAppExeName
+
+; --- Schutz gegen veraltete oder fehlende Ausgaben ---------------------------
+#ifndef MyAppVersion
+  #error MyAppVersion fehlt. Bitte publish-release.ps1 benutzen.
+#endif
+#if !FileExists(AddBackslash(SourcePath) + MyAppExeSource)
+  #error Das gebaute Programm fehlt. Bitte publish-release.ps1 benutzen.
+#endif
+#if GetVersionNumbersString(AddBackslash(SourcePath) + MyAppExeSource) != MyAppVersion + ".0"
+  #error Version der Exe passt nicht zu MyAppVersion.
+#endif
+
+[Setup]
+; Diese Kennung nie ändern, daran erkennt Windows die installierte Fassung.
+AppId={{7E0C1B52-6B0E-4C0B-9A53-2D8F4A61C8A8}
+AppName={#MyAppName}
+AppVersion={#MyAppVersion}
+AppPublisher={#MyAppPublisher}
+AppPublisherURL={#MyAppURL}
+AppSupportURL={#MyAppURL}
+AppUpdatesURL={#MyAppURL}/releases
+VersionInfoVersion={#MyAppVersion}
+DefaultDirName={autopf}\{#MyAppName}
+DisableDirPage=yes
+DisableProgramGroupPage=yes
+DisableWelcomePage=no
+; Für alle Benutzer nach Program Files, passt zu "Scope: machine" bei WinGet.
+PrivilegesRequired=admin
+; Ein laufendes AshtaPrint wird vor dem Ersetzen beendet.
+CloseApplications=force
+RestartApplications=no
+LicenseFile=..\LICENSE
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+OutputDir=..\ausgabe
+OutputBaseFilename={#MyAppName}-Setup-{#MyAppVersion}
+SetupIconFile=..\App\AshtaPrint.ico
+UninstallDisplayIcon={app}\{#MyAppExeName},0
+WizardImageFile=wizard_large.bmp
+WizardSmallImageFile=wizard_small.bmp
+WizardStyle=modern
+Compression=lzma
+SolidCompression=yes
+#ifdef Signieren
+SignTool=Certum
+#endif
+
+[Languages]
+Name: "de"; MessagesFile: "compiler:Languages\German.isl"
+Name: "en"; MessagesFile: "compiler:Default.isl"
+
+[Files]
+Source: "{#MyAppExeSource}"; DestDir: "{app}"; Flags: ignoreversion
+
+[Tasks]
+; Ohne "Flags: unchecked", sonst fehlt das Symbol bei stiller Installation.
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+
+[Icons]
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; \
+    Flags: nowait postinstall skipifsilent
+
+; Einstellungen und Schlüssel unter %LOCALAPPDATA%\AshtaPrint bleiben beim
+; Deinstallieren bewusst erhalten.

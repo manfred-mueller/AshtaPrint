@@ -17,5 +17,7 @@ Fotos kannst du hineinziehen, auch direkt von einem per USB angeschlossenen Hand
 
 Bauen: `dotnet publish App -c Release -o ausgabe`
 
+Release: `.\publish-release.ps1` testet, baut das Setup und legt auf GitHub einen Entwurf an. Mit `-DryRun` wird nur gebaut, mit `-Public` ist das Release sofort öffentlich. Vorher die Version in `App/App.csproj` erhöhen und in `CHANGELOG.md` eintragen.
+
 AshtaPrint is compatible with OctoPrint. [OctoPrint is a registered trademark.](https://octoprint.org)
 Dieses Programm gehört nicht zum OctoPrint-Projekt und wird nicht von ihm unterstützt.

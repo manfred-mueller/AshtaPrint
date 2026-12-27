@@ -1,0 +1,74 @@
+name: WinGet veroeffentlichen
+
+# Reicht ein oeffentliches Release bei WinGet ein, wie bei Wrok. Entwuerfe und
+# Vorabversionen loesen nichts aus.
+#
+# Standardmaessig AUS. Zum Einschalten braucht es:
+#   1. Das Paket muss es bei WinGet schon geben. Erste Einreichung von Hand:
+#      wingetcreate new <Download-URL des Setups>
+#   2. Secret WINGET_TOKEN (Settings > Secrets and variables > Actions)
+#   3. Variable WINGET_AKTIV mit dem Wert true (gleiche Seite, Reiter Variables)
+
+on:
+  release:
+    types: [released]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release-Tag (z. B. v0.5.0)'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: vars.WINGET_AKTIV == 'true'
+    runs-on: windows-latest   # wingetcreate ist ein Windows-Programm
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Installer aus dem Release ermitteln
+        id: vars
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $release = gh release view $env:TAG --repo $env:GITHUB_REPOSITORY --json assets,isDraft | ConvertFrom-Json
+          if (-not $release)    { throw "Release '$env:TAG' nicht gefunden." }
+          if ($release.isDraft) { throw "Release '$env:TAG' ist noch ein Entwurf." }
+
+          $asset = $release.assets | Where-Object { $_.name -match '^AshtaPrint-Setup-.+\.exe$' } | Select-Object -First 1
+          if (-not $asset) { throw "Kein Installer am Release '$env:TAG' gefunden." }
+
+          $version = [regex]::Match($asset.name, '^AshtaPrint-Setup-(.+)\.exe$').Groups[1].Value
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$version"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "url=$($asset.url)"
+          Write-Host "$env:TAG, $($asset.name), Version $version"
+
+      - name: Fork von winget-pkgs mit Upstream abgleichen
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          # Ein veralteter Fork laesst wingetcreate abbrechen. PowerShell wertet
+          # Exit-Codes nicht selbst als Fehler, deshalb hier ausdruecklich.
+          foreach ($attempt in 1..3) {
+            gh repo sync "$env:GITHUB_REPOSITORY_OWNER/winget-pkgs" --source microsoft/winget-pkgs --force
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Write-Warning "Abgleich fehlgeschlagen (Versuch $attempt/3, Exit-Code $LASTEXITCODE)."
+            Start-Sleep -Seconds 5
+          }
+          throw 'Fork konnte nicht mit microsoft/winget-pkgs abgeglichen werden.'
+
+      - name: Manifest aktualisieren und PR einreichen
+        shell: pwsh
+        env:
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          VERSION: ${{ steps.vars.outputs.version }}
+          URL: ${{ steps.vars.outputs.url }}
+        run: |
+          Invoke-WebRequest -Uri 'https://aka.ms/wingetcreate/latest' -OutFile wingetcreate.exe -UseBasicParsing
+
+          # Architektur und Scope angeben, wingetcreate raet sonst auf x86.
+          .\wingetcreate.exe update NASS.AshtaPrint --version $env:VERSION --urls "$env:URL|x64|machine" --submit
