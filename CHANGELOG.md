@@ -7,7 +7,7 @@
 - **Mehr Drucker.** Zwölf gängige Modelle von Creality, Prusa, Anycubic, Elegoo und Sovol stehen zur Auswahl. Für alle anderen gibt es „Eigener Drucker …“.
 - **TPU und ABS.** Beide Materialien haben eigene Temperaturbereiche und kurze Tipps.
 - **Bett-Temperatur geprüft.** AshtaPrint warnt, wenn eine Datei das Bett heißer will, als der Drucker kann.
-- **Logo statt grauem Kasten.** Bis OctoPrint geladen ist, zeigt der Tab „OctoPrint“ das AshtaPrint-Logo. Ist OctoPrint nicht erreichbar, steht das dort, und AshtaPrint versucht es alle 10 Sekunden erneut.
+- **Logo statt grauem Kasten.** Bis OctoPrint geladen ist, zeigt der Tab „OctoPrint“ das AshtaPrint-Logo. Ist OctoPrint nicht erreichbar, steht das dort, und AshtaPrint versucht es alle paar Sekunden erneut.
 
 ## [0.5.0] - 2026-12-27
 

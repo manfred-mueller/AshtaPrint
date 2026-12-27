@@ -11,7 +11,8 @@ internal sealed class Hauptfenster : Form
     private readonly WebView2 _web = new() { Dock = DockStyle.Fill };
     private Uri? _webBasis;
     private readonly Startbild _startbild = new();
-    private readonly System.Windows.Forms.Timer _webErneut = new() { Interval = 10_000 };
+    private int _webSuche;
+    private bool _navigiert;
     private ulong _webNavigation;
     private bool _seiteDa;
     private readonly TextBox _adresse = new() { Width = 240 };
@@ -84,7 +85,6 @@ internal sealed class Hauptfenster : Form
         _befunde.SelectedIndexChanged += (_, _) =>
             _erklaerung.Text = _befunde.SelectedItems.Count > 0 ? ((Befund)_befunde.SelectedItems[0].Tag!).Erklaerung : "";
         _startbild.Versuchen += (_, _) => WebErneut();
-        _webErneut.Tick += (_, _) => WebErneut();
         _takt.Tick += async (_, _) => await StatusAsync();
         Load += async (_, _) => await StartAsync();
         FormClosing += (_, _) => Beenden();
@@ -182,7 +182,7 @@ internal sealed class Hauptfenster : Form
 
     private async Task WebAsync(string adresse)
     {
-        _webErneut.Stop();
+        int suche = ++_webSuche;
         _seiteDa = false;
         _startbild.Zeige("Verbinde mit OctoPrint …");
         try
@@ -194,7 +194,9 @@ internal sealed class Hauptfenster : Form
                 NurOctoPrintAnzeigen(_web.CoreWebView2!);
             }
             _webBasis = OctoPrintClient.BasisAdresse(adresse);
-            _web.CoreWebView2!.Navigate(_webBasis.ToString());
+            if (suche != _webSuche) return;
+            WebErneut();
+            _ = SucheAsync(suche);
         }
         catch (Exception ex) when (!IsDisposed)
         {
@@ -233,7 +235,6 @@ internal sealed class Hauptfenster : Form
             CoreWebView2WebErrorStatus.Disconnected or CoreWebView2WebErrorStatus.ConnectionReset);
         if (e.IsSuccess || (!keinKontakt && e.HttpStatusCode > 0))
         {
-            _webErneut.Stop();
             _seiteDa = true;
             _startbild.Visible = false;
             return;
@@ -241,18 +242,52 @@ internal sealed class Hauptfenster : Form
         // Downloads und Links nach außen enden ebenfalls ohne Erfolg. Die Seite davor steht dann noch da.
         if (_seiteDa && !keinKontakt) return;
 
+        _navigiert = false;
+        KeinKontakt();
+        if (!_seiteDa) return;   // Die Suche läuft schon.
         _seiteDa = false;
-        _startbild.Zeige("Kein Kontakt zu OctoPrint",
-            $"Ist OctoPrint gestartet? Gesucht wird unter {_webBasis}\nAshtaPrint versucht es alle 10 Sekunden erneut. Die Adresse änderst du im Tab „Assistent“.", knopf: true);
-        _webErneut.Stop();
-        _webErneut.Start();
+        _ = SucheAsync(++_webSuche);
     }
 
-    /// <summary>Ein Versuch je Aufruf. Der nächste folgt erst, wenn dieser fehlgeschlagen ist.</summary>
+    private void KeinKontakt() => _startbild.Zeige("Kein Kontakt zu OctoPrint",
+        $"Ist OctoPrint gestartet? Gesucht wird unter {_webBasis}\nAshtaPrint versucht es alle paar Sekunden erneut. Die Adresse änderst du im Tab „Assistent“.", knopf: true);
+
+    /// <summary>
+    /// Prüft den Anschluss selbst, weil der Browser erst nach vielen Sekunden aufgibt. Antwortet der Rechner,
+    /// lässt sich Zeit nur noch die Seite, dann wird nicht abgebrochen: Ein langsamer Pi gilt nicht als weg.
+    /// </summary>
+    private async Task SucheAsync(int suche)
+    {
+        bool warWeg = false;
+        try
+        {
+            while (_webBasis is { } basis)
+            {
+                bool da = await OctoPrintClient.ErreichbarAsync(basis, TimeSpan.FromSeconds(2.5), _ende.Token);
+                if (IsDisposed || _seiteDa || suche != _webSuche) return;
+                if (!da)
+                {
+                    warWeg = true;
+                    KeinKontakt();
+                }
+                else if (warWeg || !_navigiert)
+                {
+                    warWeg = false;
+                    WebErneut();
+                }
+                else _startbild.Zeige("Warte auf OctoPrint …", "Der Rechner antwortet, die Seite ist aber noch nicht da. Vielleicht startet OctoPrint gerade.");
+                await Task.Delay(2500, _ende.Token);
+                if (IsDisposed || _seiteDa || suche != _webSuche) return;
+            }
+        }
+        catch (OperationCanceledException) { /* Fenster wird geschlossen */ }
+    }
+
     private void WebErneut()
     {
-        _webErneut.Stop();
-        if (_webBasis is not null) _web.CoreWebView2?.Navigate(_webBasis.ToString());
+        if (_webBasis is null || _web.CoreWebView2 is not { } web) return;
+        _navigiert = true;
+        web.Navigate(_webBasis.ToString());
     }
 
     private void ImBrowserOeffnen(string adresse)
@@ -392,7 +427,6 @@ internal sealed class Hauptfenster : Form
     private void Beenden()
     {
         _takt.Stop();
-        _webErneut.Stop();
         _ende.Cancel();
         if (_filament.SelectedItem is Filament f && f.Name != _e.LetztesFilament) { _e.LetztesFilament = f.Name; Speichern(); }
         _client?.Dispose();

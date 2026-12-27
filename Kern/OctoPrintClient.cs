@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Net.Sockets;
 using System.Text.Json;
 
 namespace AshtaPrint.Kern;
@@ -65,6 +66,35 @@ public sealed class OctoPrintClient : IDisposable
     public static bool FuehrtNachAussen(Uri basis, string ziel) =>
         Uri.TryCreate(ziel, UriKind.Absolute, out var u) && u.Scheme is ("http" or "https")
         && !string.Equals(u.Host, basis.Host, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Nimmt der Rechner unter dieser Adresse überhaupt Verbindungen an? Sagt nichts darüber, ob OctoPrint schon bereit ist.</summary>
+    public static async Task<bool> ErreichbarAsync(Uri adresse, TimeSpan hoechstens, CancellationToken ct = default)
+    {
+        using var zeit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        zeit.CancelAfter(hoechstens);
+        try
+        {
+            // Alle Adressen zugleich: Zu einem .local-Namen gehört oft eine IPv6-Adresse, die nicht antwortet.
+            var versuche = (await Dns.GetHostAddressesAsync(adresse.DnsSafeHost, zeit.Token)).Select(VerbindetAsync).ToList();
+            while (versuche.Count > 0)
+            {
+                var fertig = await Task.WhenAny(versuche);
+                versuche.Remove(fertig);
+                if (await fertig) { zeit.Cancel(); return true; }
+            }
+            ct.ThrowIfCancellationRequested();
+            return false;
+        }
+        catch (SocketException) { return false; }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return false; }
+
+        async Task<bool> VerbindetAsync(IPAddress ip)
+        {
+            using var s = new Socket(ip.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+            try { await s.ConnectAsync(ip, adresse.Port, zeit.Token); return true; }
+            catch (Exception ex) when (ex is SocketException or OperationCanceledException) { return false; }
+        }
+    }
 
     public async Task<bool> KannAnfragenAsync(CancellationToken ct = default)
     {

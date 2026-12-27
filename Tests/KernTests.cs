@@ -244,4 +244,29 @@ public class ClientTests
         Assert.Contains(b, x => x.Titel == "Tipps für ABS");
         Assert.DoesNotContain(Regeln.Pruefen(g, abs, Drucker.Vorgaben.Single(d => d.Name == "Prusa MK4S")), x => x.Stufe == Stufe.Warnung);
     }
+
+    [Fact]
+    public async Task Erreichbarkeit_ist_schnell_geklaert()
+    {
+        var horcher = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        horcher.Start();
+        var adresse = new Uri($"http://127.0.0.1:{((IPEndPoint)horcher.LocalEndpoint).Port}/");
+        // Nimmt nur die Verbindung an und antwortet nicht: ein Pi, der gerade startet.
+        Assert.True(await OctoPrintClient.ErreichbarAsync(adresse, TimeSpan.FromSeconds(2)));
+        horcher.Stop();
+        Assert.False(await OctoPrintClient.ErreichbarAsync(adresse, TimeSpan.FromSeconds(2)));
+
+        using var ende = new CancellationTokenSource();
+        ende.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => OctoPrintClient.ErreichbarAsync(adresse, TimeSpan.FromSeconds(2), ende.Token));
+    }
+
+    [Fact]
+    public async Task Nicht_erreichbar_gibt_nach_der_Frist_auf()
+    {
+        var uhr = System.Diagnostics.Stopwatch.StartNew();
+        Assert.False(await OctoPrintClient.ErreichbarAsync(new Uri("http://192.0.2.1/"), TimeSpan.FromMilliseconds(500)));
+        Assert.False(await OctoPrintClient.ErreichbarAsync(new Uri("http://gibt-es-nicht.invalid/"), TimeSpan.FromMilliseconds(500)));
+        Assert.True(uhr.Elapsed < TimeSpan.FromSeconds(5));
+    }
 }

@@ -29,6 +29,7 @@ internal sealed class Startbild : TableLayoutPanel
 
     public void Zeige(string titel, string text = "", bool knopf = false)
     {
+        if (Visible && _titel.Text == titel && _text.Text == text) return;
         _titel.Text = titel;
         _text.Text = text;
         _knopf.Visible = knopf;
