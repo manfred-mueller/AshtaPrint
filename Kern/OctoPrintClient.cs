@@ -61,6 +61,11 @@ public sealed class OctoPrintClient : IDisposable
         return u;
     }
 
+    /// <summary>Webadresse auf einem anderen Rechner als OctoPrint. Der Port zählt nicht, die Kamera hat oft einen eigenen.</summary>
+    public static bool FuehrtNachAussen(Uri basis, string ziel) =>
+        Uri.TryCreate(ziel, UriKind.Absolute, out var u) && u.Scheme is ("http" or "https")
+        && !string.Equals(u.Host, basis.Host, StringComparison.OrdinalIgnoreCase);
+
     public async Task<bool> KannAnfragenAsync(CancellationToken ct = default)
     {
         using var r = await _http.GetAsync("plugin/appkeys/probe", ct);

@@ -9,6 +9,7 @@ namespace AshtaPrint;
 internal sealed class Hauptfenster : Form
 {
     private readonly WebView2 _web = new() { Dock = DockStyle.Fill };
+    private Uri? _webBasis;
     private readonly Label _webHinweis = new() { Dock = DockStyle.Fill, Visible = false, TextAlign = ContentAlignment.MiddleCenter };
     private readonly TextBox _adresse = new() { Width = 240 };
     private readonly Button _verbinden = new() { Text = "Verbinden", AutoSize = true };
@@ -116,9 +117,13 @@ internal sealed class Hauptfenster : Form
         try
         {
             if (_web.CoreWebView2 is null)
+            {
                 await _web.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateAsync(
                     userDataFolder: Path.Combine(Einstellungen.Ordner, "WebView2")));
-            _web.CoreWebView2!.Navigate(OctoPrintClient.BasisAdresse(adresse).ToString());
+                NurOctoPrintAnzeigen(_web.CoreWebView2!);
+            }
+            _webBasis = OctoPrintClient.BasisAdresse(adresse);
+            _web.CoreWebView2!.Navigate(_webBasis.ToString());
         }
         catch (Exception ex) when (!IsDisposed)
         {
@@ -127,6 +132,32 @@ internal sealed class Hauptfenster : Form
             _webHinweis.Text = "Die OctoPrint-Ansicht ließ sich nicht starten. Der Tab „Assistent“ geht trotzdem.\n\n" + ex.Message;
         }
         catch { /* Fenster wurde während des Starts geschlossen */ }
+    }
+
+    /// <summary>
+    /// Der Tab zeigt nur das eigene OctoPrint, deshalb prüft SmartScreen hier keine Adressen bei Microsoft.
+    /// Links nach außen und neue Fenster gehen in den normalen Browser, der seinen eigenen Schutz hat.
+    /// Ein weiteres WebView2-Fenster würde SmartScreen für den ganzen Datenordner wieder einschalten.
+    /// </summary>
+    private void NurOctoPrintAnzeigen(CoreWebView2 web)
+    {
+        web.Settings.IsReputationCheckingRequired = false;
+        web.NewWindowRequested += (_, e) => { e.Handled = true; ImBrowserOeffnen(e.Uri); };
+        web.NavigationStarting += (_, e) =>
+        {
+            // Weiterleitungen bleiben im Tab, zum Beispiel zu einer vorgeschalteten Anmeldung.
+            if (!e.IsUserInitiated || e.IsRedirected || _webBasis is null || !OctoPrintClient.FuehrtNachAussen(_webBasis, e.Uri)) return;
+            e.Cancel = true;
+            ImBrowserOeffnen(e.Uri);
+        };
+    }
+
+    private void ImBrowserOeffnen(string adresse)
+    {
+        // Nur Webadressen: Eine Seite soll über Windows keine anderen Programme starten können.
+        if (!Uri.TryCreate(adresse, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https")) return;
+        try { Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); }
+        catch (System.ComponentModel.Win32Exception ex) { _status.Text = "Der Browser ließ sich nicht öffnen: " + ex.Message; }
     }
 
     private async Task VerbindenAsync()

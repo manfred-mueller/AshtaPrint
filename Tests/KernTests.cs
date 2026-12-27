@@ -175,4 +175,14 @@ public class ClientTests
         using var c = new OctoPrintClient("octopi.local", "k", new Fake(_ => J("{}", HttpStatusCode.Forbidden)));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => c.StatusAsync());
     }
+
+    [Theory]
+    [InlineData("http://octopi.local/?#temp", false)]
+    [InlineData("http://OCTOPI.local:8080/?action=stream", false)]
+    [InlineData("https://octoprint.org/", true)]
+    [InlineData("http://octopi.local.example.org/", true)]
+    [InlineData("about:blank", false)]
+    [InlineData("blob:http://octopi.local/1", false)]
+    public void Links_nach_aussen_werden_erkannt(string ziel, bool aussen) =>
+        Assert.Equal(aussen, OctoPrintClient.FuehrtNachAussen(OctoPrintClient.BasisAdresse("octopi.local"), ziel));
 }
