@@ -14,9 +14,7 @@ internal sealed class UeberDialog : Form
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         Padding = new Padding(16);
 
-        using var quelle = typeof(UeberDialog).Assembly.GetManifestResourceStream("logo.png")!;
-        using var bild = Image.FromStream(quelle);
-        var logo = new PictureBox { Image = new Bitmap(bild), SizeMode = PictureBoxSizeMode.Zoom, Size = new Size(130, 130), Margin = new Padding(0, 0, 16, 0) };
+        var logo = new PictureBox { Image = Startbild.LadeLogo(), SizeMode = PictureBoxSizeMode.Zoom, Size = new Size(130, 130), Margin = new Padding(0, 0, 16, 0) };
         var titel = new Label { Text = Program.Titel, Font = new Font(Font.FontFamily, 18, FontStyle.Bold), AutoSize = true, Margin = new Padding(0) };
 
         var t = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Margin = new Padding(0) };

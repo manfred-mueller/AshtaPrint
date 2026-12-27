@@ -10,7 +10,10 @@ internal sealed class Hauptfenster : Form
 {
     private readonly WebView2 _web = new() { Dock = DockStyle.Fill };
     private Uri? _webBasis;
-    private readonly Label _webHinweis = new() { Dock = DockStyle.Fill, Visible = false, TextAlign = ContentAlignment.MiddleCenter };
+    private readonly Startbild _startbild = new();
+    private readonly System.Windows.Forms.Timer _webErneut = new() { Interval = 10_000 };
+    private ulong _webNavigation;
+    private bool _seiteDa;
     private readonly TextBox _adresse = new() { Width = 240 };
     private readonly Button _verbinden = new() { Text = "Verbinden", AutoSize = true };
     private readonly Label _status = new() { AutoSize = true, Margin = new Padding(3, 8, 3, 8) };
@@ -47,7 +50,8 @@ internal sealed class Hauptfenster : Form
         var tabs = new TabControl { Dock = DockStyle.Fill };
         var tabWeb = new TabPage("OctoPrint");
         tabWeb.Controls.Add(_web);
-        tabWeb.Controls.Add(_webHinweis);
+        tabWeb.Controls.Add(_startbild);
+        _startbild.Zeige("Verbinde mit OctoPrint …");
         var tabHilfe = new TabPage("Assistent") { Padding = new Padding(8), AllowDrop = true };
         tabHilfe.Controls.Add(BaueAssistent());
         tabs.TabPages.Add(tabWeb);
@@ -79,6 +83,8 @@ internal sealed class Hauptfenster : Form
         _filament.SelectedIndexChanged += (_, _) => { if (_info is not null) ZeigeBefunde(); _ki.Aktualisieren(); };
         _befunde.SelectedIndexChanged += (_, _) =>
             _erklaerung.Text = _befunde.SelectedItems.Count > 0 ? ((Befund)_befunde.SelectedItems[0].Tag!).Erklaerung : "";
+        _startbild.Versuchen += (_, _) => WebErneut();
+        _webErneut.Tick += (_, _) => WebErneut();
         _takt.Tick += async (_, _) => await StatusAsync();
         Load += async (_, _) => await StartAsync();
         FormClosing += (_, _) => Beenden();
@@ -176,6 +182,9 @@ internal sealed class Hauptfenster : Form
 
     private async Task WebAsync(string adresse)
     {
+        _webErneut.Stop();
+        _seiteDa = false;
+        _startbild.Zeige("Verbinde mit OctoPrint …");
         try
         {
             if (_web.CoreWebView2 is null)
@@ -189,9 +198,7 @@ internal sealed class Hauptfenster : Form
         }
         catch (Exception ex) when (!IsDisposed)
         {
-            _web.Visible = false;
-            _webHinweis.Visible = true;
-            _webHinweis.Text = "Die OctoPrint-Ansicht ließ sich nicht starten. Der Tab „Assistent“ geht trotzdem.\n\n" + ex.Message;
+            _startbild.Zeige("Die OctoPrint-Ansicht ließ sich nicht starten", "Der Tab „Assistent“ geht trotzdem.\n\n" + ex.Message);
         }
         catch { /* Fenster wurde während des Starts geschlossen */ }
     }
@@ -205,13 +212,47 @@ internal sealed class Hauptfenster : Form
     {
         web.Settings.IsReputationCheckingRequired = false;
         web.NewWindowRequested += (_, e) => { e.Handled = true; ImBrowserOeffnen(e.Uri); };
+        web.NavigationCompleted += (_, e) => SeiteFertig(e);
         web.NavigationStarting += (_, e) =>
         {
+            _webNavigation = e.NavigationId;
             // Weiterleitungen bleiben im Tab, zum Beispiel zu einer vorgeschalteten Anmeldung.
             if (!e.IsUserInitiated || e.IsRedirected || _webBasis is null || !OctoPrintClient.FuehrtNachAussen(_webBasis, e.Uri)) return;
             e.Cancel = true;
             ImBrowserOeffnen(e.Uri);
         };
+    }
+
+    private void SeiteFertig(CoreWebView2NavigationCompletedEventArgs e)
+    {
+        if (IsDisposed || e.NavigationId != _webNavigation) return;   // von einer neueren Navigation überholt
+        // Auf dem Pi antwortet oft ein vorgeschalteter Webserver mit 502 oder 503, solange OctoPrint selbst nicht läuft.
+        bool keinKontakt = e.HttpStatusCode >= 500 || (e.HttpStatusCode == 0 && e.WebErrorStatus is
+            CoreWebView2WebErrorStatus.CannotConnect or CoreWebView2WebErrorStatus.HostNameNotResolved or
+            CoreWebView2WebErrorStatus.ServerUnreachable or CoreWebView2WebErrorStatus.Timeout or
+            CoreWebView2WebErrorStatus.Disconnected or CoreWebView2WebErrorStatus.ConnectionReset);
+        if (e.IsSuccess || (!keinKontakt && e.HttpStatusCode > 0))
+        {
+            _webErneut.Stop();
+            _seiteDa = true;
+            _startbild.Visible = false;
+            return;
+        }
+        // Downloads und Links nach außen enden ebenfalls ohne Erfolg. Die Seite davor steht dann noch da.
+        if (_seiteDa && !keinKontakt) return;
+
+        _seiteDa = false;
+        _startbild.Zeige("Kein Kontakt zu OctoPrint",
+            $"Ist OctoPrint gestartet? Gesucht wird unter {_webBasis}\nAshtaPrint versucht es alle 10 Sekunden erneut. Die Adresse änderst du im Tab „Assistent“.", knopf: true);
+        _webErneut.Stop();
+        _webErneut.Start();
+    }
+
+    /// <summary>Ein Versuch je Aufruf. Der nächste folgt erst, wenn dieser fehlgeschlagen ist.</summary>
+    private void WebErneut()
+    {
+        _webErneut.Stop();
+        if (_webBasis is not null) _web.CoreWebView2?.Navigate(_webBasis.ToString());
     }
 
     private void ImBrowserOeffnen(string adresse)
@@ -351,6 +392,7 @@ internal sealed class Hauptfenster : Form
     private void Beenden()
     {
         _takt.Stop();
+        _webErneut.Stop();
         _ende.Cancel();
         if (_filament.SelectedItem is Filament f && f.Name != _e.LetztesFilament) { _e.LetztesFilament = f.Name; Speichern(); }
         _client?.Dispose();
