@@ -20,6 +20,9 @@
     Die Version steht nur an einer Stelle: <Version> in App\App.csproj.
     Das Setup-Skript uebernimmt sie, CHANGELOG.md braucht einen Abschnitt dazu.
 
+    Zuerst holt das Skript selbst den neuesten Stand von GitHub (git pull).
+    Klappt das nicht, bricht es ab. Ohne Netz oder fuer einen aelteren Stand: -NoPull
+
 .EXAMPLE
     .\publish-release.ps1 -DryRun       # alles bauen, aber kein Release anlegen
     .\publish-release.ps1               # Release als Entwurf, nur fuer dich sichtbar
@@ -39,7 +42,10 @@ param(
     [switch] $PreRelease,
 
     # Setup nicht signieren, z. B. wenn die Signaturkarte gerade nicht da ist.
-    [switch] $NoSign
+    [switch] $NoSign,
+
+    # Den vorhandenen Stand bauen, ohne vorher von GitHub zu holen.
+    [switch] $NoPull
 )
 
 $ErrorActionPreference = 'Stop'
@@ -63,10 +69,30 @@ function Invoke-Tool {
     if ($exitCode -ne 0) { throw "$ErrorText (Code $exitCode). Meldungen stehen oben." }
 }
 
+# --- Neuesten Stand holen ---------------------------------------------------
+if (-not (Get-Command 'git' -ErrorAction SilentlyContinue)) {
+    throw "'git' nicht gefunden. Installieren mit:`n  winget install --id Git.Git"
+}
+
+if (-not $NoPull) {
+    Write-Host 'Hole den neuesten Stand von GitHub...' -ForegroundColor Cyan
+    $before = "$(git rev-parse HEAD)".Trim()
+    # --ff-only: nie ungefragt etwas zusammenfuehren, im Zweifel abbrechen.
+    Invoke-Tool { git pull --ff-only } ("Der neueste Stand liess sich nicht holen, deshalb wird nichts gebaut. " +
+        "Den vorhandenen Stand trotzdem bauen: -NoPull. git pull ist fehlgeschlagen")
+
+    if ("$(git rev-parse HEAD)".Trim() -ne $before) {
+        # PowerShell hat dieses Skript schon vor dem Holen eingelesen. Neu starten,
+        # damit auch Aenderungen am Skript selbst gelten.
+        & $PSCommandPath @PSBoundParameters -NoPull
+        exit $LASTEXITCODE
+    }
+}
+
 # --- 0. Werkzeuge pruefen ---------------------------------------------------
 # Frueh statt spaet, damit nichts erst nach der Bauzeit auffaellt.
 $tools = @('dotnet', 'iscc')
-if (-not $DryRun) { $tools += @('git', 'gh') }
+if (-not $DryRun) { $tools += 'gh' }
 
 foreach ($tool in $tools) {
     if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
@@ -109,6 +135,10 @@ $setup = "ausgabe\AshtaPrint-Setup-$version.exe"
 
 Write-Host "Version: $version" -ForegroundColor Cyan
 Write-Host "Tag:     $tag"     -ForegroundColor Cyan
+
+$stand = "$(git log -1 '--format=%h vom %cd' '--date=format:%d.%m.%Y %H:%M')".Trim()
+if (git status --porcelain) { $stand += ', dazu lokale Aenderungen' }
+Write-Host "Stand:   $stand" -ForegroundColor Cyan
 
 # --- 2. CHANGELOG-Abschnitt pruefen -----------------------------------------
 # Von "## [0.5.0]" bis zur naechsten "## "-Ueberschrift.

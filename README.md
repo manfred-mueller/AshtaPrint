@@ -65,6 +65,8 @@ Bauen: `dotnet publish App -c Release -o ausgabe`
 
 Programm und Setup nur lokal bauen: `.\publish-local.ps1`, ohne Signatur mit `-NoSign`
 
+Beide Skripte holen zuerst selbst den neuesten Stand von GitHub und zeigen Version und Stand an. Klappt das Holen nicht, bauen sie nichts. Mit `-NoPull` nehmen sie den vorhandenen Stand.
+
 Release: `.\publish-release.ps1` testet, baut das Setup und legt auf GitHub einen Entwurf an. Mit `-Public` ist das Release sofort öffentlich. Vorher die Version in `App/App.csproj` erhöhen und in `CHANGELOG.md` eintragen.
 
 ## Haftung
