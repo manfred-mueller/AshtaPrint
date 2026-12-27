@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>AshtaPrint</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="AshtaPrint: Windows-Programm, kompatibel mit OctoPrint. Prüft Druckdateien vor dem Start und beurteilt auf Wunsch ein Foto des Drucks mit KI.">
+<link rel="icon" href="bilder/symbol.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:Nunito;src:url(schrift/nunito.woff2) format("woff2");font-weight:200 1000;font-display:swap}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c2027);--ink:light-dark(#12303a,#e4f1f3);--soft:light-dark(#48646d,#a3bdc4);--link:light-dark(#0e6a78,#8fd3db);--warm:light-dark(#ffe6d1,#3b2212);--sea:#0e6a78;--deep:#0a2b34;--orange:#ff7a1a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+html[lang=de] [lang=en],html[lang=en] [lang=de]{display:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Nunito,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul,ol{margin:0}
+h1,h2{font-weight:900;line-height:1.08;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(28px,3.6vw,40px)}h3{font-size:20px;font-weight:800;line-height:1.25}
+a{color:var(--link);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
+.in{max-width:1240px;margin:auto;padding-inline:max(16px,4vw)}
+header{background:var(--sea);color:#fff;--link:#fff;position:relative;overflow:hidden}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:0 24px;padding-block:12px}
+nav a{display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-decoration:none}
+nav a:hover{text-decoration:underline}
+nav .name{font-size:22px;font-weight:900;margin-right:auto}
+.sw a{padding-inline:12px;border-radius:22px}
+html[lang=de] .sw [hreflang=de],html[lang=en] .sw [hreflang=en]{background:#fff;color:var(--sea)}
+.hero{position:relative;--x:73%;min-height:min(47vw,560px);display:flex;align-items:center}
+.say{width:52%;padding-block:40px 72px;display:grid;gap:20px}
+.say p{font-size:18px;max-width:34em}
+.squid{position:absolute;left:var(--x);bottom:0;width:min(44vw,560px);transform:translateX(-50%)}
+.go{justify-self:start;display:inline-flex;align-items:center;min-height:52px;padding:8px 26px;border-radius:26px;background:#fff;color:var(--sea);font-weight:800;text-decoration:none}
+.go:hover{background:#eaf7f8}
+.lay{position:relative;--x:73%}
+.lay i{display:block;height:18px;background:var(--orange);margin-bottom:4px}
+.lay i:last-child{margin:0}.nb{white-space:nowrap}
+.lay i:first-child{border-radius:0 9px 9px 0}
+.band{padding-block:clamp(48px,7vw,96px)}
+.warm{background:var(--warm)}
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:clamp(28px,4vw,64px);align-items:center}
+.two.r{grid-template-columns:minmax(0,8fr) minmax(0,5fr)}.two.r .shot{order:-1}
+.tx{display:grid;gap:18px}
+ul{padding-left:1.1em}li+li{margin-top:6px}ul li::marker{color:var(--orange)}
+.shot{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in;border-radius:10px}
+.shot img{display:block;width:100%;height:auto;border-radius:10px;box-shadow:0 0 0 1px #12303a33,0 18px 40px -16px #0a2b3488}
+.sea{background:var(--sea);color:#fff;--link:#fff}
+ol{list-style:none;padding:0;margin-top:44px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:32px;align-items:end}
+ol li+li{margin:0}ol li{display:grid;gap:10px;align-content:start;height:100%;grid-template-rows:72px auto}
+.st{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;margin-bottom:8px}
+.st i{height:14px;border-radius:7px;background:#8fd3db}.st i:first-child{background:var(--orange)}
+.three{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(32px,5vw,80px)}
+.three p+p,.three p{max-width:38em}
+footer{background:var(--deep);color:#cfe3e7;--link:#fff;font-size:15px}
+footer .in{padding-block:40px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px 28px;align-items:start}
+footer img{width:64px}footer div div{display:grid;gap:10px;max-width:64em}
+dialog{border:0;padding:0;background:none;max-width:none;max-height:none;width:100%;height:100%;overflow:auto}
+dialog::backdrop{background:#0a2b34ee}
+dialog img{display:block;width:max(100%,900px);max-width:1099px;height:auto;margin:64px auto 24px}
+dialog button{position:fixed;top:10px;right:14px;min-height:44px;padding:0 20px;border:0;border-radius:22px;background:#fff;color:var(--sea);font:800 16px Nunito,sans-serif;cursor:pointer}
+@media(max-width:820px){
+.two,.two.r,.three{grid-template-columns:minmax(0,1fr)}.two.r .shot{order:0}
+ol{grid-template-columns:repeat(2,minmax(0,1fr))}
+nav .sec{display:none}}
+@media(max-width:600px){
+.hero{--x:64%;display:block}.lay{--x:64%}.say{width:auto;padding-block:20px 12px}
+.squid{position:relative;display:block;width:min(74vw,340px)}
+ol{grid-template-columns:minmax(0,1fr)}ol li{grid-template-rows:auto auto}
+footer .in{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+<nav class="in">
+<a class="name" href="#start">AshtaPrint</a>
+<a class="sec" href="#funktionen"><span lang="de">Funktionen</span><span lang="en">Features</span></a>
+<a class="sec" href="#ablauf"><span lang="de">So funktioniert’s</span><span lang="en">How it works</span></a>
+<a class="sec" href="#daten"><span lang="de">Deine Daten</span><span lang="en">Your data</span></a>
+<span class="sw"><a href="#de" hreflang="de">Deutsch</a><a href="#en" hreflang="en">English</a></span>
+</nav>
+<div class="hero in" id="start">
+<div class="say">
+<h1><span lang="de">Prüft deine Druckdatei, bevor der <span class="nb">3D-Drucker</span> startet</span><span lang="en">Checks your print file before the 3D printer starts</span></h1>
+<p lang="de">AshtaPrint ist ein Windows-Programm, kompatibel mit OctoPrint. Feste Regeln prüfen die Datei vor dem Druck. Danach kann eine KI auf Wunsch ein Foto des Ergebnisses beurteilen und genau eine Änderung vorschlagen.</p>
+<p lang="en">AshtaPrint is a Windows program compatible with OctoPrint. Fixed rules check the file before you print. Afterwards, if you like, an AI can look at a photo of the result and suggest exactly one change.</p>
+<a class="go" href="https://github.com/manfred-mueller/AshtaPrint"><span lang="de">Quellcode auf GitHub ansehen</span><span lang="en">View the source on GitHub</span></a>
+<p lang="de">Noch in Entwicklung. Eine fertige Version zum Herunterladen gibt es bisher nicht.</p>
+<p lang="en">Still in development. There is no finished version to download yet, and the program’s interface is in German only.</p>
+</div>
+<svg class="squid" viewBox="0 0 512 450" role="img" aria-label="AshtaPrint-Logo: ein Kalmar als Druckdüse"><path d="M268 214 C276 170 292 150 308 122" fill="none" stroke="#8FD3DB" stroke-width="21" stroke-linecap="round" stroke-linejoin="round"/><path d="M282 216 C306 176 328 152 354 136" fill="none" stroke="#EAF7F8" stroke-width="21" stroke-linecap="round" stroke-linejoin="round"/><path d="M296 220 C336 190 362 176 394 166" fill="none" stroke="#8FD3DB" stroke-width="21" stroke-linecap="round" stroke-linejoin="round"/><path d="M306 230 C350 216 380 206 416 206" fill="none" stroke="#EAF7F8" stroke-width="21" stroke-linecap="round" stroke-linejoin="round"/><path d="M244 214 C236 170 220 150 204 122" fill="none" stroke="#8FD3DB" stroke-width="21" stroke-linecap="round" stroke-linejoin="round"/><path d="M230 216 C206 176 184 152 158 136" fill="none" stroke="#EAF7F8" stroke-width="21" stroke-linecap="round" stroke-linejoin="round"/><path d="M216 220 C176 190 150 176 118 166" fill="none" stroke="#8FD3DB" stroke-width="21" stroke-linecap="round" stroke-linejoin="round"/><path d="M206 230 C162 216 132 206 96 206" fill="none" stroke="#EAF7F8" stroke-width="21" stroke-linecap="round" stroke-linejoin="round"/><path d="M308 250 C496 272 490 100 326 74" fill="none" stroke="#FF7A1A" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/><path d="M204 250 C16 272 22 100 186 74" fill="none" stroke="#FF7A1A" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/><path d="M256 14 Q265.28 62.72 314 72 Q265.28 81.28 256 130 Q246.72 81.28 198 72 Q246.72 62.72 256 14Z" fill="#FF7A1A"/><path d="M256 400 C296 372 326 350 358 338 C372 332 368 316 354 312 L296 300Z" fill="#8FD3DB"/><path d="M256 400 C216 372 186 350 154 338 C140 332 144 316 158 312 L216 300Z" fill="#8FD3DB"/><path d="M196 226 C196 196 220 184 256 184 C292 184 316 196 316 226 C318 300 300 356 272 404 h-32 C212 356 194 300 196 226Z" fill="#EAF7F8"/><path d="M256 412 v30" fill="none" stroke="#FF7A1A" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><circle cx="292" cy="236" r="19" fill="#FFFFFF"/><circle cx="289" cy="238" r="9.5" fill="#12303A"/><circle cx="220" cy="236" r="19" fill="#FFFFFF"/><circle cx="223" cy="238" r="9.5" fill="#12303A"/></svg>
+</div>
+<div class="lay" aria-hidden="true"><i id="top"></i><i></i><i></i></div>
+</header>
+
+<main>
+<section class="band" id="funktionen"><div class="in two">
+<div class="tx"><h2><span lang="de">Temperaturen, Größe und Startcode auf einen Blick</span><span lang="en">Temperatures, size and start code at a glance</span></h2>
+<p lang="de">Wähle dein Filament und eine G-Code-Datei vom PC oder aus OctoPrint. AshtaPrint sagt dir zu jedem Punkt, ob er passt, und warum. Das geht ganz ohne KI.</p>
+<p lang="en">Choose your filament and a G-code file from your PC or from OctoPrint. For each point, AshtaPrint tells you whether it fits, and why. No AI is involved.</p>
+<ul lang="de"><li>Düse, erste Schicht und Bett passen zum Filament</li><li>Düse bleibt unter der Grenze deines Druckers</li><li>Modell passt in den Bauraum</li><li>Referenzfahrt (G28) ist im Startcode</li><li>Bett wird warm vermessen, Lüfter läuft nicht zu stark</li></ul>
+<ul lang="en"><li>Nozzle, first layer and bed suit the filament</li><li>Nozzle stays below your printer’s limit</li><li>Model fits the build volume</li><li>Homing (G28) is in the start code</li><li>Bed is probed warm, fan is not too strong</li></ul>
+</div>
+<button class="shot" type="button" data-de="Tab Assistent: Alle vier Prüfungen einer Druckdatei sind in Ordnung" data-en="Assistant tab: all four checks of a print file have passed"><img src="bilder/pruefung.webp" width="1099" height="779" alt="Tab Assistent: Alle vier Prüfungen einer Druckdatei sind in Ordnung"></button>
+</div></section>
+
+<section class="band warm"><div class="in two r">
+<div class="tx"><h2><span lang="de">Ein Foto, ein Vorschlag</span><span lang="en">One photo, one suggestion</span></h2>
+<p lang="de">Zieh ein Foto deines Drucks ins Fenster und schreib dazu, was dich stört. Google Gemini schlägt eine einzige Änderung vor und nennt auch ihren Nachteil.</p>
+<p lang="en">Drop a photo of your print into the window and describe what bothers you. Google Gemini suggests a single change and names its downside too.</p>
+<p lang="de">Die Antwort trennt, was sicher zu sehen ist, was nur vermutet wird und was das Foto nicht zeigt. Feste Regeln warnen, wenn ein vorgeschlagener Wert nicht zu Filament oder Drucker passt. Trotzdem kann die KI sich irren: Du entscheidest.</p>
+<p lang="en">The answer separates what is clearly visible, what is only a guess and what the photo cannot show. Fixed rules warn you if a suggested value does not suit your filament or printer. The AI can still be wrong, so the decision is yours.</p>
+</div>
+<button class="shot" type="button" data-de="Tab KI: Foto eines gedruckten Benchy-Bootes, daneben der Vorschlag der KI" data-en="AI tab: photo of a printed Benchy boat next to the AI’s suggestion"><img src="bilder/ki.webp" width="1081" height="767" alt="Tab KI: Foto eines gedruckten Benchy-Bootes, daneben der Vorschlag der KI"></button>
+</div></section>
+
+<section class="band"><div class="in two">
+<div class="tx"><h2><span lang="de">OctoPrint im selben Fenster</span><span lang="en">OctoPrint in the same window</span></h2>
+<p lang="de">Der erste Tab zeigt deine gewohnte OctoPrint-Oberfläche, mit Kamera, Temperaturen und Steuerung. Dort bedienst du den Drucker wie im Browser.</p>
+<p lang="en">The first tab shows the OctoPrint interface you already know, with camera, temperatures and controls. You operate the printer there just as you would in the browser.</p>
+<p lang="de">Prüfung und KI lesen dagegen nur mit. Sie starten keinen Druck und verstellen nichts am Drucker.</p>
+<p lang="en">The checks and the AI only read. They never start a print or change anything on the printer.</p>
+</div>
+<button class="shot" type="button" data-de="Tab OctoPrint: laufender Druck bei 82 Prozent mit Kamerabild" data-en="OctoPrint tab: print in progress at 82 percent with camera image"><img src="bilder/octoprint.webp" width="1099" height="779" alt="Tab OctoPrint: laufender Druck bei 82 Prozent mit Kamerabild"></button>
+</div></section>
+
+<section class="band sea" id="ablauf"><div class="in">
+<h2><span lang="de">So funktioniert’s</span><span lang="en">How it works</span></h2>
+<ol>
+<li><div class="st" aria-hidden="true"><i></i></div><div><h3><span lang="de">Verbinden</span><span lang="en">Connect</span></h3><p lang="de">Trag die Adresse von OctoPrint ein und bestätige die Anfrage im Browser.</p>
+<p lang="en">Enter your OctoPrint address and confirm the request in the browser.</p></div></li><li><div class="st" aria-hidden="true"><i></i><i></i></div><div><h3><span lang="de">Prüfen</span><span lang="en">Check</span></h3><p lang="de">Wähle Filament und Druckdatei. Das Ergebnis steht gleich darunter.</p>
+<p lang="en">Choose filament and print file. The result appears right below.</p></div></li><li><div class="st" aria-hidden="true"><i></i><i></i><i></i></div><div><h3><span lang="de">Drucken</span><span lang="en">Print</span></h3><p lang="de">Starte den Druck wie gewohnt selbst in OctoPrint.</p>
+<p lang="en">Start the print yourself in OctoPrint, as usual.</p></div></li><li><div class="st" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div><h3><span lang="de">Verbessern</span><span lang="en">Improve</span></h3><p lang="de">Nicht zufrieden? Schick ein Foto an die KI, ändere eine Sache und drucke einen neuen Test.</p>
+<p lang="en">Not happy with it? Send a photo to the AI, change one thing and print a new test.</p></div></li>
+</ol></div></section>
+
+<section class="band" id="daten"><div class="in three">
+<div class="tx"><h2><span lang="de">Gesendet wird erst auf Klick</span><span lang="en">Nothing goes to the AI until you click</span></h2>
+<ul lang="de"><li>Vor dem Senden siehst du deinen Text, die Druckeinstellungen und das Foto. Dazu kommt nur eine feste Anweisung an die KI.</li><li>Das Foto wird verkleinert und verliert Metadaten wie den Aufnahmeort. Dateinamen gehen nicht mit.</li><li>Deine Schlüssel liegen verschlüsselt in deinem Windows-Konto.</li><li>Für alles, was an Gemini geht, gelten die Bedingungen von Google.</li></ul>
+<ul lang="en"><li>Before sending, you see your text, the print settings and the photo. Only a fixed instruction to the AI is added.</li><li>The photo is scaled down and loses metadata such as location. File names are not sent.</li><li>Your keys are stored encrypted in your Windows account.</li><li>Google’s terms apply to everything sent to Gemini.</li></ul>
+</div>
+<div class="tx"><h2><span lang="de">Das brauchst du</span><span lang="en">What you need</span></h2>
+<ul lang="de"><li>Einen PC mit 64-Bit-Windows</li><li>Einen 3D-Drucker mit OctoPrint im selben Netz</li><li>Für die KI einen eigenen Schlüssel aus Google AI Studio. Alles andere geht ohne.</li></ul>
+<ul lang="en"><li>A PC with 64-bit Windows</li><li>A 3D printer with OctoPrint on the same network</li><li>For the AI, your own key from Google AI Studio. Everything else works without one.</li></ul>
+<p lang="de">Voreingestellt sind der Ender-3 Pro sowie PETG und PLA. Andere Drucker und Filamente trägst du bisher von Hand in der Einstellungsdatei ein.</p>
+<p lang="en">The Ender-3 Pro, PETG and PLA are preset. For now, other printers and filaments are entered by hand in the settings file.</p>
+</div>
+</div></section>
+</main>
+
+<footer><div class="in">
+<img src="bilder/symbol.svg" width="64" height="64" alt="">
+<div>
+<p lang="de">„Ashta“ ist Sanskrit für „acht“, wie die acht Arme des Kalmars. Seine zwei Fangarme stehen für die KI und reichen dir einen einzigen Vorschlag.</p>
+<p lang="en">“Ashta” is Sanskrit for “eight”, like the squid’s eight arms. Its two tentacles stand for the AI and hand you a single suggestion.</p>
+<p lang="de">Freie Software unter der <a href="https://github.com/manfred-mueller/AshtaPrint/blob/main/LICENSE">GNU GPL, Version 2</a>. Quellcode auf <a href="https://github.com/manfred-mueller/AshtaPrint">GitHub</a>.</p>
+<p lang="en">Free software under the <a href="https://github.com/manfred-mueller/AshtaPrint/blob/main/LICENSE">GNU GPL, version 2</a>. Source on <a href="https://github.com/manfred-mueller/AshtaPrint">GitHub</a>.</p>
+<p lang="de">AshtaPrint ist kompatibel mit OctoPrint, gehört aber nicht zum OctoPrint-Projekt und wird nicht von ihm unterstützt. <a href="https://octoprint.org">OctoPrint ist eine eingetragene Marke.</a></p>
+<p lang="en">AshtaPrint is compatible with OctoPrint but is not part of, or endorsed by, the OctoPrint project. <a href="https://octoprint.org">OctoPrint is a registered trademark.</a></p>
+<p lang="de"><a href="impressum.html">Impressum</a> &nbsp; <a href="datenschutz.html">Datenschutz</a></p>
+<p lang="en"><a href="impressum.html">Legal notice</a> &nbsp; <a href="datenschutz.html">Privacy</a></p>
+</div></div></footer>
+
+<dialog id="gross"><button type="button"><span lang="de">Schließen</span><span lang="en">Close</span></button><img alt=""></dialog>
+<script>
+{
+const root=document.documentElement,shots=[...document.querySelectorAll('.shot')],box=document.getElementById('gross'),big=box.querySelector('img');
+const lang=l=>{root.lang=l;for(const a of document.querySelectorAll('a[href*=".html"]'))a.hash=l;for(const s of shots)s.firstElementChild.alt=s.dataset[l]};
+const read=()=>{const h=location.hash.slice(1);if(h==='de'||h==='en')lang(h)};
+lang((navigator.language||'de').startsWith('de')?'de':'en');read();
+addEventListener('hashchange',read);
+for(const a of document.querySelectorAll('.sw a'))a.addEventListener('click',()=>lang(a.hreflang));
+for(const s of shots)s.addEventListener('click',()=>{big.src=s.firstElementChild.src;big.alt=s.firstElementChild.alt;box.showModal()});
+box.addEventListener('click',()=>box.close());
+// Die oberste Schicht endet genau unter der Düse.
+const squid=document.querySelector('.squid'),line=document.getElementById('top');
+const fit=()=>{const r=squid.getBoundingClientRect();line.style.width=r.left+r.width/2+9+'px'};
+const ro=new ResizeObserver(fit);ro.observe(root);ro.observe(squid);
+}
+</script>
+</body>
+</html>
