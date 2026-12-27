@@ -13,7 +13,7 @@ internal sealed class KiSeite : TabPage
     private readonly Button _waehlen = new() { Text = "Foto wählen …", AutoSize = true };
     private readonly Button _einfuegen = new() { Text = "Einfügen", AutoSize = true };
     private readonly Button _entfernen = new() { Text = "Entfernen", AutoSize = true, Enabled = false };
-    private readonly TextBox _frage = new() { Dock = DockStyle.Fill, Multiline = true, MaxLength = 2000, PlaceholderText = "Zum Beispiel: Der Arm ist beim Benutzen gebrochen." };
+    private readonly TextBox _frage = new() { Dock = DockStyle.Fill, Multiline = true, MaxLength = 2000, PlaceholderText = "Zum Beispiel: Der Schornstein ist beim Abnehmen abgebrochen." };
     private readonly ComboBox _druck = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 460, DropDownWidth = 560 };
     private readonly Button _neuLaden = new() { Text = "Neu laden", AutoSize = true };
     private readonly TextBox _vorschau = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical };

@@ -81,11 +81,11 @@ public class KiTests
         var g = await GcodeInfo.LesenAsync(new MemoryStream(Encoding.UTF8.GetBytes("M109 S225\n;LAYER:0\n")));
         var kuehler = Leer with { NeuerWert = 220 };
         var d = Drucker.Ender3Pro;
-        Assert.Contains("Bruch", KiTexte.Warnung(kuehler, Petg, d, "Der Arm ist gebrochen", g));
-        Assert.Contains("Bruch", KiTexte.Warnung(Leer, Petg, d, "Der Arm ist gebrochen"));
+        Assert.Contains("Bruch", KiTexte.Warnung(kuehler, Petg, d, "Der Schornstein ist abgebrochen", g));
+        Assert.Contains("Bruch", KiTexte.Warnung(Leer, Petg, d, "Der Schornstein ist abgebrochen"));
         Assert.Null(KiTexte.Warnung(kuehler, Petg, d, "Es zieht Fäden", g));
-        Assert.Null(KiTexte.Warnung(Leer with { NeuerWert = 235 }, Petg, d, "Der Arm ist gebrochen", g));
-        Assert.Null(KiTexte.Warnung(Leer with { Einstellung = "Wandzahl", NeuerWert = 4 }, Petg, d, "Der Arm ist gebrochen", g));
+        Assert.Null(KiTexte.Warnung(Leer with { NeuerWert = 235 }, Petg, d, "Der Schornstein ist abgebrochen", g));
+        Assert.Null(KiTexte.Warnung(Leer with { Einstellung = "Wandzahl", NeuerWert = 4 }, Petg, d, "Der Schornstein ist abgebrochen", g));
     }
 
     [Fact]
