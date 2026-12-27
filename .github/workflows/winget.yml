@@ -5,9 +5,9 @@ name: WinGet veroeffentlichen
 #
 # Standardmaessig AUS. Zum Einschalten braucht es:
 #   1. Das Paket muss es bei WinGet schon geben. Erste Einreichung von Hand:
-#      wingetcreate new <Download-URL des Setups>
+#      fertige Manifeste mit "wingetcreate submit <Ordner>"
 #      Angaben dafuer:
-#        PackageIdentifier: ManfredMueller.AshtaPrint
+#        PackageIdentifier: NASS.AshtaPrint
 #        Publisher:         Manfred Mueller
 #        Moniker:           ashtaprint
 #        Tags:              3d-printing, 3d-printer, 3d-druck, octoprint,
@@ -77,4 +77,4 @@ jobs:
           Invoke-WebRequest -Uri 'https://aka.ms/wingetcreate/latest' -OutFile wingetcreate.exe -UseBasicParsing
 
           # Architektur und Scope angeben, wingetcreate raet sonst auf x86.
-          .\wingetcreate.exe update ManfredMueller.AshtaPrint --version $env:VERSION --urls "$env:URL|x64|machine" --submit
+          .\wingetcreate.exe update NASS.AshtaPrint --version $env:VERSION --urls "$env:URL|x64|machine" --submit
