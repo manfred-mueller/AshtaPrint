@@ -48,5 +48,5 @@ Falls dein Benchy sinkt, dein Filament streikt oder die Welt untergeht: AshtaPri
 
 ## Marken
 
-AshtaPrint is compatible with OctoPrint. [OctoPrint is a registered trademark.](https://octoprint.org)
+AshtaPrint ist kompatibel mit OctoPrint. [OctoPrint ist eine eingetragene Marke.](https://octoprint.org)
 Dieses Programm gehört nicht zum OctoPrint-Projekt und wird nicht von ihm unterstützt.
