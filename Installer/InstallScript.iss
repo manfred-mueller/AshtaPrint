@@ -3,7 +3,7 @@
 
 #define MyAppName "AshtaPrint"
 #define MyAppExeName MyAppName + ".exe"
-#define MyAppPublisher "NASS e.K."
+#define MyAppPublisher "Manfred Mueller"
 #define MyAppURL "https://github.com/manfred-mueller/AshtaPrint"
 #define MyAppExeSource "..\ausgabe\publish\" + MyAppExeName
 

@@ -71,4 +71,4 @@ jobs:
           Invoke-WebRequest -Uri 'https://aka.ms/wingetcreate/latest' -OutFile wingetcreate.exe -UseBasicParsing
 
           # Architektur und Scope angeben, wingetcreate raet sonst auf x86.
-          .\wingetcreate.exe update NASS.AshtaPrint --version $env:VERSION --urls "$env:URL|x64|machine" --submit
+          .\wingetcreate.exe update ManfredMueller.AshtaPrint --version $env:VERSION --urls "$env:URL|x64|machine" --submit
