@@ -12,6 +12,7 @@ internal sealed class KiSeite : TabPage
     private readonly Label _bildHinweis = new() { AutoSize = true, Text = "Foto hierher ziehen, wählen oder einfügen." };
     private readonly Button _waehlen = new() { Text = "Foto wählen …", AutoSize = true };
     private readonly Button _einfuegen = new() { Text = "Einfügen", AutoSize = true };
+    private readonly Button _kamera = new() { Text = "Kamerabild", AutoSize = true };
     private readonly Button _entfernen = new() { Text = "Entfernen", AutoSize = true, Enabled = false };
     private readonly TextBox _frage = new() { Dock = DockStyle.Fill, Multiline = true, MaxLength = 2000, PlaceholderText = "Zum Beispiel: Der Schornstein ist beim Abnehmen abgebrochen." };
     private readonly ComboBox _druck = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 460, DropDownWidth = 560 };
@@ -19,14 +20,20 @@ internal sealed class KiSeite : TabPage
     private readonly TextBox _vorschau = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical };
     private readonly Button _senden = new() { Text = "An Gemini senden", AutoSize = true };
     private readonly Button _schluessel = new() { Text = "Schlüssel …", AutoSize = true };
+    private readonly Button _insTagebuch = new() { Text = "Ins Tagebuch", AutoSize = true };
+    private readonly CheckBox _erfahrungen = new() { Text = "Bewertete Drucke aus dem Tagebuch mitsenden", AutoSize = true };
     private readonly Label _stand = new() { AutoSize = true };
     private readonly RichTextBox _antwort = new() { Dock = DockStyle.Fill, ReadOnly = true, DetectUrls = false };
 
     private readonly Func<DruckKontext> _kontext;
     private readonly Func<Einstellungen> _einstellungen;
     private readonly Action _speichern;
+    private readonly Tagebuch _tagebuch;
     private readonly CancellationToken _ende;
     private byte[]? _jpeg;
+    /// <summary>Letzte Antwort, solange Foto, Frage und Druck noch dieselben sind.</summary>
+    private KiAntwort? _letzteAntwort;
+    private bool _holtKamera;
     private bool _sendet, _fuellt, _listeLaeuft;
     private IReadOnlyList<PiDatei> _piDateien = [];
     private GcodeInfo? _piInfo;
@@ -41,9 +48,9 @@ internal sealed class KiSeite : TabPage
         public bool Gleich(Wahl? w) => w is not null && w.Assistent == Assistent && w.Pi?.Pfad == Pi?.Pfad;
     }
 
-    public KiSeite(Func<DruckKontext> kontext, Func<Einstellungen> einstellungen, Action speichern, CancellationToken ende) : base("KI")
+    public KiSeite(Func<DruckKontext> kontext, Func<Einstellungen> einstellungen, Action speichern, Tagebuch tagebuch, CancellationToken ende) : base("KI")
     {
-        (_kontext, _einstellungen, _speichern, _ende) = (kontext, einstellungen, speichern, ende);
+        (_kontext, _einstellungen, _speichern, _tagebuch, _ende) = (kontext, einstellungen, speichern, tagebuch, ende);
         Padding = new Padding(8);
         AllowDrop = true;
         Controls.Add(Bauen());
@@ -52,8 +59,8 @@ internal sealed class KiSeite : TabPage
         _antwort.AllowDrop = true;
         foreach (Control c in new Control[] { this, _antwort })
         {
-            c.DragEnter += (_, a) => a.Effect = Wirkung(a);
-            c.DragOver += (_, a) => a.Effect = Wirkung(a);
+            c.DragEnter += (_, a) => a.Effect = Ablage.Wirkung(a);
+            c.DragOver += (_, a) => a.Effect = Ablage.Wirkung(a);
             c.DragDrop += (_, a) => { if (a.Data is { } d) Uebernehmen(d); };
         }
         _waehlen.Click += (_, _) =>
@@ -62,9 +69,13 @@ internal sealed class KiSeite : TabPage
             if (d.ShowDialog(this) == DialogResult.OK) Setze(() => Foto.Laden(d.FileName));
         };
         _einfuegen.Click += (_, _) => Einfuegen();
+        _kamera.Click += async (_, _) => await KameraAsync();
         _entfernen.Click += (_, _) => Setze(null);
-        _frage.TextChanged += (_, _) => Aktualisieren();
-        _druck.SelectedIndexChanged += async (_, _) => { if (!_fuellt) await DruckGewaehltAsync(); };
+        _frage.TextChanged += (_, _) => { _letzteAntwort = null; Aktualisieren(); };
+        _druck.SelectedIndexChanged += async (_, _) => { if (!_fuellt) { _letzteAntwort = null; await DruckGewaehltAsync(); } };
+        _insTagebuch.Click += (_, _) => InsTagebuch();
+        _erfahrungen.Click += (_, _) => { _einstellungen().KiErfahrungen = _erfahrungen.Checked; _speichern(); Aktualisieren(); };
+        _tagebuch.Geaendert += () => { if (_erfahrungen.Checked) Aktualisieren(); };
         _neuLaden.Click += async (_, _) => await ListeLadenAsync();
         VisibleChanged += async (_, _) => { if (Visible) await ListeLadenAsync(); };
         ListeFuellen();
@@ -89,12 +100,12 @@ internal sealed class KiSeite : TabPage
         }
         static Label Text(string s) => new() { Text = s, AutoSize = true, Margin = new Padding(3, 6, 3, 2) };
 
-        var links = Spalte((Zeile(_waehlen, _einfuegen, _entfernen), SizeType.AutoSize, 0), (_bildHinweis, SizeType.AutoSize, 0), (_bild, SizeType.Percent, 100));
+        var links = Spalte((Zeile(_waehlen, _einfuegen, _kamera, _entfernen), SizeType.AutoSize, 0), (_bildHinweis, SizeType.AutoSize, 0), (_bild, SizeType.Percent, 100));
         var rechts = Spalte(
             (Text("Was ist passiert, oder was stört dich? (Die KI übersieht sonst leicht das Wichtigste.)"), SizeType.AutoSize, 0), (_frage, SizeType.Absolute, 60),
-            (Text("Welcher Druck ist auf dem Foto? Dann kennt die KI deine Einstellungen."), SizeType.AutoSize, 0), (Zeile(_druck, _neuLaden), SizeType.AutoSize, 0),
+            (Text("Welcher Druck ist auf dem Foto? Dann kennt die KI deine Einstellungen."), SizeType.AutoSize, 0), (Zeile(_druck, _neuLaden), SizeType.AutoSize, 0), (_erfahrungen, SizeType.AutoSize, 0),
             (Text("Genau das wird gesendet, dazu das Foto links:"), SizeType.AutoSize, 0), (_vorschau, SizeType.Percent, 35),
-            (Zeile(_senden, _schluessel, _stand), SizeType.AutoSize, 0),
+            (Zeile(_senden, _insTagebuch, _schluessel, _stand), SizeType.AutoSize, 0),
             (_antwort, SizeType.Percent, 65));
         var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
@@ -109,7 +120,9 @@ internal sealed class KiSeite : TabPage
     {
         var k = _kontext();
         ListeFuellen();
-        _vorschau.Text = KiTexte.Baue(_frage.Text, k.Filament, k.Drucker, Einstellungen(k)).ReplaceLineEndings();
+        _erfahrungen.Checked = _einstellungen().KiErfahrungen;
+        var erfahrungen = _erfahrungen.Checked ? _tagebuch.Erfahrungen(k.Filament.Name, k.Drucker.Name) : "";
+        _vorschau.Text = KiTexte.Baue(_frage.Text, k.Filament, k.Drucker, Einstellungen(k), erfahrungen).ReplaceLineEndings();
         bool da = _einstellungen().KiSchluessel() is not null;
         _senden.Enabled = da && !_sendet && !_liest;
         if (!_sendet) _stand.Text = _liest || _druckStand.Length > 0 ? _druckStand : da ? "Bereit" : "Noch kein Schlüssel eingetragen";
@@ -183,7 +196,7 @@ internal sealed class KiSeite : TabPage
 
     private static string Kurz(string s) => s.Length <= 40 ? s : s[..37] + "…";
 
-    private void Setze(Func<byte[]>? laden)
+    private void Setze(Func<byte[]>? laden, string? hinweis = null)
     {
         try
         {
@@ -192,8 +205,9 @@ internal sealed class KiSeite : TabPage
             _bild.Image = neu is null ? null : Image.FromStream(new MemoryStream(neu));
             alt?.Dispose();
             _jpeg = neu;
+            _letzteAntwort = null;
             _entfernen.Enabled = neu is not null;
-            _bildHinweis.Text = neu is null ? "Foto hierher ziehen, wählen oder einfügen." : $"{neu.Length / 1024} KB, verkleinert und ohne Aufnahmeort";
+            _bildHinweis.Text = neu is null ? "Foto hierher ziehen, wählen oder einfügen." : hinweis ?? $"{neu.Length / 1024} KB, verkleinert und ohne Aufnahmeort";
         }
         // GDI+ meldet unbekannte Formate wie HEIC als ArgumentException oder OutOfMemoryException.
         catch (Exception ex) when (ex is ArgumentException or OutOfMemoryException or System.Runtime.InteropServices.ExternalException and not System.Runtime.InteropServices.COMException)
@@ -202,16 +216,55 @@ internal sealed class KiSeite : TabPage
         { Melden("Das Foto ließ sich nicht öffnen. Kommt es vom Handy, entsperre es und versuch es noch einmal.\n\n" + ex.Message); }
     }
 
+    private async Task KameraAsync()
+    {
+        if (_holtKamera) return;
+        if (_kontext().Pi is not { } pi) { Melden("Für das Kamerabild erst im Tab „Assistent“ mit OctoPrint verbinden."); return; }
+        _holtKamera = true;
+        _kamera.Enabled = false;
+        _bildHinweis.Text = "Hole das Bild von der Kamera …";
+        try
+        {
+            var bild = await Foto.VonKameraAsync(pi, _ende);
+            if (!IsDisposed) Setze(() => bild, $"Kamerabild von {DateTime.Now:HH:mm} Uhr, {bild.Length / 1024} KB");
+        }
+        catch (OperationCanceledException) when (_ende.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            if (IsDisposed) return;
+            _bildHinweis.Text = "Kein neues Kamerabild.";
+            Melden("Das Kamerabild ließ sich nicht holen.\n\n" + ex.Message);
+        }
+        finally { _holtKamera = false; if (!IsDisposed) _kamera.Enabled = true; }
+    }
+
+    private void InsTagebuch()
+    {
+        if (_liest) { Melden("Einen Moment noch, die Einstellungen werden gerade vom Pi gelesen."); return; }
+        var k = _kontext();
+        var pi = (_druck.SelectedItem as Wahl)?.Pi;
+        var datei = _druck.SelectedItem switch { Wahl { Assistent: true } => k.Dateiname, Wahl { Pi: { } d } => d.Name, _ => "" };
+        var notiz = _frage.Text.Trim();
+        if (_letzteAntwort is { } a) notiz = (notiz + "\nVorschlag der KI: " + a.Vorschlag).Trim();
+        if (_jpeg is null && notiz.Length == 0 && datei.Length == 0) { Melden("Es gibt noch nichts einzutragen. Wähle zuerst ein Foto oder einen Druck."); return; }
+
+        var alt = _tagebuch.OffenerZu(datei);
+        var e = alt is null
+            ? Eintrag.Neu(pi?.Gedruckt?.LocalDateTime ?? DateTime.Now, datei, k.Drucker.Name, k.Filament.Name, Einstellungen(k)) with { Notiz = notiz }
+            : alt with { Notiz = (alt.Notiz + "\n" + notiz).Trim() };
+        try
+        {
+            _tagebuch.Speichern(e, _jpeg);
+            Melden(alt is null ? "Eingetragen. Wie der Druck geworden ist, bewertest du im Tab „Tagebuch“." : "Der offene Eintrag zu diesem Druck ist ergänzt. Bewerten kannst du ihn im Tab „Tagebuch“.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Melden("Der Eintrag ließ sich nicht speichern.\n\n" + ex.Message); }
+    }
+
     private void Einfuegen()
     {
         if (Clipboard.GetDataObject() is { } d && Ablage.HatFoto(d)) Uebernehmen(d);
         else Melden("In der Zwischenablage ist kein Bild.");
     }
-
-    private static DragDropEffects Wirkung(DragEventArgs a) =>
-        !Ablage.HatFoto(a.Data) ? DragDropEffects.None
-        : a.AllowedEffect.HasFlag(DragDropEffects.Copy) ? DragDropEffects.Copy
-        : a.AllowedEffect & DragDropEffects.Link;
 
     private void Uebernehmen(IDataObject d)
     {
@@ -242,11 +295,15 @@ internal sealed class KiSeite : TabPage
         _senden.Enabled = false;
         _stand.Text = "Gemini überlegt …";
         _antwort.Clear();
+        _letzteAntwort = null;
         try
         {
             using var ki = new GeminiAnbieter(schluessel, e.KiModell);
             var a = await ki.FragenAsync(frage, _ende);
-            if (!IsDisposed) Zeige(a, text, KiTexte.Warnung(a, k.Filament, k.Drucker, text, datei));
+            if (IsDisposed) return;
+            Zeige(a, text, KiTexte.Warnung(a, k.Filament, k.Drucker, text, datei));
+            // Nur merken, wenn die Antwort noch zu dem gehört, was jetzt zu sehen ist.
+            if (frage.BildJpeg == _jpeg && text == _frage.Text && datei == Einstellungen(_kontext())) _letzteAntwort = a;
         }
         catch (OperationCanceledException) when (_ende.IsCancellationRequested) { }
         catch (KiFehler ex) { if (!IsDisposed) _antwort.Text = ex.Message; }

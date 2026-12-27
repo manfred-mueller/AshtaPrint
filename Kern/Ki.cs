@@ -36,6 +36,7 @@ public static class KiTexte
         "und schlage dann keine kühlere Düse und keinen stärkeren Lüfter vor. " +
         "Sieht ein Teil beschädigt oder unvollständig aus, sag das, auch wenn du nicht sicher bist. " +
         "Sind Einstellungen angegeben, gehe von diesen Werten aus und schlage nichts vor, was schon so eingestellt ist. " +
+        "Sind frühere Drucke angegeben, berücksichtige, was dort gut lief und was misslang. " +
         "Schlage genau eine Änderung vor, die als Erstes sinnvoll ist, mit konkretem Wert, wenn es einen gibt. " +
         "Ist nichts zu verbessern, sag das und wähle als Einstellung \"Keine\". " +
         "Nenne ehrlich den wichtigsten Nachteil oder Aufwand dieser Änderung, zum Beispiel Stützen, längere Druckzeit oder schwächere Schichthaftung. " +
@@ -46,27 +47,36 @@ public static class KiTexte
     public const string FrageStandard = "Welche Druckfehler siehst du, und was sollte ich als Erstes ändern?";
 
     /// <summary>Baut den Text der Anfrage. Dateinamen bleiben bewusst draußen.</summary>
-    public static string Baue(string frage, Filament f, Drucker d, GcodeInfo? g)
+    public static string Baue(string frage, Filament f, Drucker d, GcodeInfo? g, string erfahrungen = "")
     {
         var t = new StringBuilder();
         t.AppendLine(frage.Trim().Length > 0 ? frage.Trim() : FrageStandard);
         t.AppendLine();
         t.AppendLine($"Drucker: {d.Name}. Material: {f.Name}, vorgesehen {f.DueseVon:0} bis {f.DueseBis:0} °C Düse und {f.BettVon:0} bis {f.BettBis:0} °C Bett.");
+        if (erfahrungen.Length > 0) t.AppendLine().AppendLine(erfahrungen).AppendLine();
         if (g is null) { t.Append("Die Einstellungen dieses Drucks sind nicht bekannt."); return t.ToString(); }
 
-        var de = CultureInfo.GetCultureInfo("de-DE");
         t.AppendLine("Einstellungen dieses Drucks:");
+        foreach (var z in EinstellungsZeilen(g)) t.AppendLine("- " + z);
+        return t.ToString().TrimEnd();
+    }
+
+    /// <summary>Bekannte Einstellungen des Drucks, je Zeile eine, ohne Dateinamen.</summary>
+    public static IReadOnlyList<string> EinstellungsZeilen(GcodeInfo g)
+    {
+        var de = CultureInfo.GetCultureInfo("de-DE");
+        var t = new List<string>();
         void Zeile(string name, double? wert, string einheit)
-        { if (wert is { } w) t.AppendLine($"- {name}: {w.ToString("0.##", de)} {einheit}"); }
+        { if (wert is { } w) t.Add($"{name}: {w.ToString("0.##", de)} {einheit}"); }
         Zeile("Düse", g.DueseDruck, "°C");
         Zeile("Düse, erste Schicht", g.DueseErsteSchicht, "°C");
         Zeile("Bett", g.Bett, "°C");
         Zeile("Schichthöhe", g.Schichthoehe, "mm");
         Zeile("Lüfter meist", g.LuefterProzent, "%");
-        if (g.Wandzahl is { } n) t.AppendLine(g.WandzahlGeschaetzt ? $"- Wände: etwa {n} (aus den Bahnen geschätzt)" : $"- Wände: {n}");
+        if (g.Wandzahl is { } n) t.Add(g.WandzahlGeschaetzt ? $"Wände: etwa {n} (aus den Bahnen geschätzt)" : $"Wände: {n}");
         foreach (var (name, wert) in g.ProfilAenderungen.Where(p => p.Key.All(c => char.IsAsciiLetterOrDigit(c) || c == '_') && p.Value.Length <= 30).Take(20))
-            t.AppendLine($"- Cura {name}: {wert}");
-        return t.ToString().TrimEnd();
+            t.Add($"Cura {name}: {wert}");
+        return t;
     }
 
     /// <summary>Beschreibt der Benutzer einen Bruch oder schlechte Schichthaftung?</summary>

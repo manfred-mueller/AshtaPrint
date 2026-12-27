@@ -5,11 +5,13 @@
 Windows-Programm, kompatibel mit OctoPrint: Es zeigt den Drucker an und prüft G-Code vor dem Druck mit festen Regeln.
 Zur Auswahl stehen 134 Drucker von 20 Herstellern und die Materialien PLA, PETG, TPU und ABS. Andere Drucker trägst du unter „Eigener Drucker …“ ein.
 Meldet der Drucker einen Fehler, sagt „Fehler erklären …“ auf Deutsch, was er bedeutet und was du prüfen kannst. Das geht ohne KI.
+Vor langen Drucken rechnet der „Startcheck“ aus, ob das Filament reicht und wann der Druck fertig ist, und führt dich durch eine kurze Liste zum Abhaken. Im Tab „Tagebuch“ hältst du Einstellungen, Foto, Ergebnis und Notiz je Druck fest. Das Tagebuch liegt nur auf deinem PC, unter `%LocalAppData%\AshtaPrint\Tagebuch`.
 Der Assistent und die KI lesen nur mit und lösen am Drucker nichts aus. Im Tab „OctoPrint“ siehst du die normale OctoPrint-Oberfläche. Dort bedienst du den Drucker wie gewohnt selbst, auch mit „Drucken“ und „Abbruch“. Microsoft Defender SmartScreen ist in diesem Tab ausgeschaltet, Links nach außen öffnen sich in deinem normalen Browser.
 
 Im Tab „KI“ beurteilt Google Gemini auf Wunsch das Foto eines Testdrucks und schlägt genau eine Änderung vor.
 Dafür brauchst du einen [eigenen Schlüssel aus Google AI Studio](#eigenen-gemini-schlüssel-einrichten). Wählst du den passenden Druck aus der Liste vom Pi, kennt die KI auch deine Einstellungen. Gesendet wird erst auf Klick und nur, was die Vorschau zeigt.
-Fotos kannst du hineinziehen, auch direkt von einem per USB angeschlossenen Handy. Sie werden vorher verkleinert und von Metadaten wie dem Aufnahmeort befreit.
+Fotos kannst du hineinziehen, auch direkt von einem per USB angeschlossenen Handy. Sie werden vorher verkleinert und von Metadaten wie dem Aufnahmeort befreit. Hat dein OctoPrint eine Kamera, holt „Kamerabild“ das aktuelle Bild mit einem Klick.
+Auf Wunsch sendest du Einstellungen und Notizen bewerteter Drucke aus dem Tagebuch mit, damit die KI weiß, was bei dir funktioniert. Das ist ab Werk aus.
 
 **[Neueste Version herunterladen](https://github.com/manfred-mueller/AshtaPrint/releases/latest)** (64-Bit-Windows) · [Webseite](https://manfred-mueller.org/AshtaPrint/)
 
@@ -34,6 +36,12 @@ Du brauchst einen PC mit 64-Bit-Windows und ein laufendes OctoPrint im selben Ne
 1. Wähle im Tab „Assistent“ deinen Drucker und dein Filament.
 2. Klicke auf **Datei vom PC prüfen …** oder ziehe eine G-Code-Datei in das Fenster. Hast du in OctoPrint schon eine Datei gewählt, nimm **Gewählte Datei in OctoPrint prüfen**.
 3. Klicke auf ein Ergebnis in der Liste. Darunter steht, was es bedeutet.
+
+**Vor einem langen Druck**
+
+1. Prüfe die Datei wie oben und klicke auf **Startcheck …**.
+2. Wiege die Rolle samt Spule und trage das Gewicht ein. AshtaPrint sagt dir, ob das Filament reicht.
+3. Hake die Liste ab. Den Druck startest du danach selbst in OctoPrint.
 
 **Wenn „Kein Kontakt zu OctoPrint“ erscheint**
 

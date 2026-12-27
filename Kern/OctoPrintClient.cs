@@ -41,6 +41,7 @@ public sealed class OctoPrintClient : IDisposable
 {
     public const string AppName = "AshtaPrint";
     private readonly HttpClient _http;
+    private readonly HttpClient _kamera;
     private readonly Uri _basis;
 
     public OctoPrintClient(string adresse, string? schluessel = null, HttpMessageHandler? handler = null)
@@ -49,6 +50,10 @@ public sealed class OctoPrintClient : IDisposable
         _http = handler is null ? new HttpClient() : new HttpClient(handler);
         _http.BaseAddress = _basis;
         _http.Timeout = TimeSpan.FromSeconds(15);
+        // Eigener Zugang ohne Schlüssel: Die Kamera kann auf einem anderen Gerät laufen.
+        _kamera = handler is null ? new HttpClient() : new HttpClient(handler);
+        _kamera.Timeout = TimeSpan.FromSeconds(6);
+        _kamera.MaxResponseContentBufferSize = 20 * 1024 * 1024;
         if (!string.IsNullOrEmpty(schluessel))
             _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", schluessel);
     }
@@ -216,6 +221,30 @@ public sealed class OctoPrintClient : IDisposable
         return await GcodeInfo.LesenAsync(s, ct);
     }
 
+    /// <summary>Holt ein Einzelbild der Kamera, so wie sie es liefert. Drehen und Spiegeln stehen in der Kamera.</summary>
+    public async Task<(byte[] Bild, Kamera Kamera)> KamerabildAsync(CancellationToken ct = default)
+    {
+        using var doc = await JsonAsync("api/settings", ct);
+        if (Kind(doc?.RootElement, "webcam") is not { ValueKind: JsonValueKind.Object } w)
+            throw new InvalidOperationException("OctoPrint nennt keine Kamera. Vielleicht fehlt dem Benutzer in OctoPrint das Recht „Webcam“.");
+        var kamera = Kamera.Aus(w, _basis);
+        var gruende = new List<string>();
+        foreach (var adresse in kamera.Adressen)
+        {
+            try
+            {
+                using var r = await _kamera.GetAsync(adresse, ct);
+                if (!r.IsSuccessStatusCode) { gruende.Add($"{adresse}: Antwort {(int)r.StatusCode}"); continue; }
+                var bild = await r.Content.ReadAsByteArrayAsync(ct);
+                if (Kamera.IstBild(bild)) return (bild, kamera);
+                gruende.Add($"{adresse}: kein Bild");
+            }
+            catch (HttpRequestException) { gruende.Add($"{adresse}: keine Verbindung"); }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { gruende.Add($"{adresse}: keine Antwort"); }
+        }
+        throw new InvalidOperationException("Von der Kamera kam kein Bild. Versucht wurde:\n" + string.Join("\n", gruende));
+    }
+
     private async Task<JsonDocument?> JsonAsync(string pfad, CancellationToken ct)
     {
         using var r = await _http.GetAsync(pfad, ct);
@@ -238,5 +267,5 @@ public sealed class OctoPrintClient : IDisposable
     private static double? Zahl(JsonElement? e, string name) =>
         Kind(e, name) is { ValueKind: JsonValueKind.Number } v ? v.GetDouble() : null;
 
-    public void Dispose() => _http.Dispose();
+    public void Dispose() { _http.Dispose(); _kamera.Dispose(); }
 }

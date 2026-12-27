@@ -1,5 +1,6 @@
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using AshtaPrint.Kern;
 
 namespace AshtaPrint;
 
@@ -42,6 +43,24 @@ internal static class Foto
         p.Param[0] = new EncoderParameter(Encoder.Quality, 88L);
         ziel.Save(s, ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == ImageFormat.Jpeg.Guid), p);
         return s.ToArray();
+    }
+
+    /// <summary>Kamerabild so gedreht, wie OctoPrint es anzeigt: erst spiegeln, dann 90° gegen den Uhrzeigersinn.</summary>
+    public static async Task<byte[]> VonKameraAsync(OctoPrintClient pi, CancellationToken ct)
+    {
+        var (roh, k) = await pi.KamerabildAsync(ct);
+        return Gedreht(roh, k);
+    }
+
+    public static byte[] Gedreht(byte[] roh, Kamera k)
+    {
+        using var s = new MemoryStream(roh);
+        using var bild = Image.FromStream(s);
+        using var kopie = new Bitmap(bild);
+        if (k.SpiegelnH) kopie.RotateFlip(RotateFlipType.RotateNoneFlipX);
+        if (k.SpiegelnV) kopie.RotateFlip(RotateFlipType.RotateNoneFlipY);
+        if (k.Drehen90) kopie.RotateFlip(RotateFlipType.Rotate270FlipNone);
+        return Aufbereiten(kopie);
     }
 
     public static byte[] Laden(string pfad) => Laden(File.ReadAllBytes(pfad));

@@ -17,6 +17,11 @@ internal static class Ablage
     public static bool HatFoto(Daten? d) =>
         d is not null && (d.GetDataPresent(DataFormats.FileDrop) || d.GetDataPresent(Liste) || d.GetDataPresent(DataFormats.Bitmap));
 
+    public static DragDropEffects Wirkung(DragEventArgs a) =>
+        !HatFoto(a.Data) ? DragDropEffects.None
+        : a.AllowedEffect.HasFlag(DragDropEffects.Copy) ? DragDropEffects.Copy
+        : a.AllowedEffect & DragDropEffects.Link;
+
     /// <summary>Das aufbereitete Foto oder null, wenn keins dabei ist.</summary>
     public static byte[]? Foto(Daten d)
     {

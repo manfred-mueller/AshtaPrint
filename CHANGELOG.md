@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0] - 2026-12-28
+
+### Features
+- **Startcheck.** Der neue Knopf im Tab „Assistent“ rechnet vor langen Drucken aus, ob das Filament auf der Rolle reicht und wann der Druck fertig ist. Dazu kommt eine kurze Liste zum Abhaken: Bett, Riemen und Halterungen, Filament, Kabel, Düse, erste Schicht. Das geht ohne KI.
+- **Kamerabild auf Knopfdruck.** Im Tab „KI“ und im Tagebuch holt „Kamerabild“ ein aktuelles Bild der OctoPrint-Kamera, richtig gedreht. An die KI geht es wie bisher erst mit „An Gemini senden“.
+- **Drucktagebuch.** Der neue Tab „Tagebuch“ hält zu jedem Druck Einstellungen, Foto, Ergebnis und Notiz fest. Alles bleibt auf deinem PC. Auf Wunsch gehen Einstellungen und Notizen bewerteter Drucke als Erfahrung mit an die KI, sichtbar in der Vorschau.
+
 ## [0.7.0] - 2026-12-27
 
 ### Features

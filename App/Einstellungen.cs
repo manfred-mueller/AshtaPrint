@@ -20,6 +20,10 @@ internal sealed class Einstellungen
     public List<Filament> Filamente { get; set; } = Filament.Vorgaben();
     public Drucker Drucker { get; set; } = Drucker.Ender3Pro;
     public Drucker? EigenerDrucker { get; set; }
+    /// <summary>Gewicht der leeren Spule für den Startcheck.</summary>
+    public int SpuleGramm { get; set; } = 250;
+    /// <summary>Bewertete Drucke aus dem Tagebuch an die KI mitsenden.</summary>
+    public bool KiErfahrungen { get; set; }
     /// <summary>Aufbau der Datei. Fehlt die Angabe, stammt sie aus 0.5 oder früher.</summary>
     public int Stand { get; set; }
 

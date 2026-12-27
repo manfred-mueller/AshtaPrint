@@ -26,6 +26,7 @@ internal sealed class Hauptfenster : Form
     private readonly Button _erklaeren = new() { Text = "Fehler erklären …", AutoSize = true };
     private readonly Button _vomPc = new() { Text = "Datei vom PC prüfen …", AutoSize = true };
     private readonly Button _vomPi = new() { Text = "Gewählte Datei in OctoPrint prüfen", AutoSize = true, Enabled = false };
+    private readonly Button _startcheck = new() { Text = "Startcheck …", AutoSize = true };
     private readonly Label _dateiKopf = new() { AutoSize = true, Margin = new Padding(3, 8, 3, 8), Text = "Noch keine Datei geprüft. Du kannst eine G-Code-Datei auch hierher ziehen." };
     private readonly ListView _befunde = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.Nonclickable, MultiSelect = false };
     private readonly TextBox _erklaerung = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical };
@@ -33,6 +34,8 @@ internal sealed class Hauptfenster : Form
     private readonly CancellationTokenSource _ende = new();
 
     private readonly KiSeite _ki;
+    private readonly Tagebuch _tagebuch = new(Path.Combine(Einstellungen.Ordner, "Tagebuch"));
+    private readonly TagebuchSeite _tagebuchSeite;
     private Einstellungen _e = new();
     private bool _speichernErlaubt = true;
     private OctoPrintClient? _client;
@@ -59,8 +62,10 @@ internal sealed class Hauptfenster : Form
         tabHilfe.Controls.Add(BaueAssistent());
         tabs.TabPages.Add(tabWeb);
         tabs.TabPages.Add(tabHilfe);
-        _ki = new KiSeite(() => new DruckKontext(_filament.SelectedItem as Filament ?? _e.Filamente[0], _e.Drucker, _info, _infoName, _client), () => _e, Speichern, _ende.Token);
+        _ki = new KiSeite(Kontext, () => _e, Speichern, _tagebuch, _ende.Token);
         tabs.TabPages.Add(_ki);
+        _tagebuchSeite = new TagebuchSeite(Kontext, _tagebuch, _ende.Token);
+        tabs.TabPages.Add(_tagebuchSeite);
         Controls.Add(tabs);
         // Nach den Tabs hinzugefügt, damit das Menü darüber Platz bekommt.
         Controls.Add(MainMenuStrip = BaueMenue());
@@ -74,6 +79,7 @@ internal sealed class Hauptfenster : Form
             if (d.ShowDialog(this) == DialogResult.OK) await PruefePcAsync(d.FileName);
         };
         _vomPi.Click += async (_, _) => await PruefePiAsync();
+        _startcheck.Click += async (_, _) => await StartcheckAsync();
         _erklaeren.Click += (_, _) => FehlerErklaeren();
         _eigener.Click += (_, _) => EigenerDrucker();
         _drucker.Click += (_, _) => DruckerWaehlen();
@@ -120,7 +126,7 @@ internal sealed class Hauptfenster : Form
         t.Controls.Add(Zeile(Text("OctoPrint-Adresse:"), _adresse, _verbinden, _erklaeren), 0, 0);
         t.Controls.Add(_status, 0, 1);
         t.Controls.Add(Zeile(Text("Drucker:"), _drucker, _eigener, Text("Filament:"), _filament), 0, 2);
-        t.Controls.Add(Zeile(_vomPc, _vomPi), 0, 3);
+        t.Controls.Add(Zeile(_vomPc, _vomPi, _startcheck), 0, 3);
         t.Controls.Add(_dateiKopf, 0, 4);
         t.Controls.Add(_befunde, 0, 5);
         t.Controls.Add(_erklaerung, 0, 6);
@@ -135,6 +141,10 @@ internal sealed class Hauptfenster : Form
             _speichernErlaubt = false;
             Fehler("Die Einstellungen ließen sich nicht lesen. Es gelten die Vorgaben, und die Datei bleibt unverändert.", ex);
         }
+        try { _tagebuch.Laden(); }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        { Fehler("Das Tagebuch ließ sich nicht lesen. Die Datei bleibt unverändert, neue Einträge gehen deshalb gerade nicht.\n" + _tagebuch.Ordner, ex); }
+        _tagebuchSeite.Fuellen();
         _adresse.Text = _e.Adresse;
         foreach (var f in _e.Filamente) _filament.Items.Add(f);
         ZeigeDrucker();
@@ -175,6 +185,23 @@ internal sealed class Hauptfenster : Form
     {
         if (_info is not null) ZeigeBefunde();
         _ki.Aktualisieren();
+    }
+
+    private DruckKontext Kontext() => new(_filament.SelectedItem as Filament ?? _e.Filamente[0], _e.Drucker, _info, _infoName, _client);
+
+    private async Task StartcheckAsync()
+    {
+        _startcheck.Enabled = false;
+        try
+        {
+            // Ohne geprüfte Datei die nehmen, die in OctoPrint schon ausgewählt ist.
+            if (_info is null && _vomPi.Enabled) await PruefePiAsync();
+            if (IsDisposed) return;
+            using var d = new StartcheckDialog(Kontext(), _e.SpuleGramm, _letzter?.Datei, _tagebuch);
+            d.ShowDialog(this);
+            if (d.SpuleGramm != _e.SpuleGramm) { _e.SpuleGramm = d.SpuleGramm; Speichern(); }
+        }
+        finally { if (!IsDisposed) _startcheck.Enabled = true; }
     }
 
     private void FehlerErklaeren()
@@ -442,6 +469,7 @@ internal sealed class Hauptfenster : Form
     private void Beenden()
     {
         _takt.Stop();
+        _tagebuchSeite.Sichern();
         _ende.Cancel();
         if (_filament.SelectedItem is Filament f && f.Name != _e.LetztesFilament) { _e.LetztesFilament = f.Name; Speichern(); }
         _client?.Dispose();
