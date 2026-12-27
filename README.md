@@ -3,7 +3,7 @@
 # AshtaPrint
 
 Windows-Programm, kompatibel mit OctoPrint: Es zeigt den Drucker an und prüft G-Code vor dem Druck mit festen Regeln.
-Zur Auswahl stehen zwölf gängige Drucker und die Materialien PLA, PETG, TPU und ABS. Andere Drucker trägst du unter „Eigener Drucker …“ ein.
+Zur Auswahl stehen 134 Drucker von 20 Herstellern und die Materialien PLA, PETG, TPU und ABS. Andere Drucker trägst du unter „Eigener Drucker …“ ein.
 Meldet der Drucker einen Fehler, sagt „Fehler erklären …“ auf Deutsch, was er bedeutet und was du prüfen kannst. Das geht ohne KI.
 Der Assistent und die KI lesen nur mit und lösen am Drucker nichts aus. Im Tab „OctoPrint“ siehst du die normale OctoPrint-Oberfläche. Dort bedienst du den Drucker wie gewohnt selbst, auch mit „Drucken“ und „Abbruch“. Microsoft Defender SmartScreen ist in diesem Tab ausgeschaltet, Links nach außen öffnen sich in deinem normalen Browser.
 

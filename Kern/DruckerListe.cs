@@ -3,8 +3,8 @@ namespace AshtaPrint.Kern;
 /// <summary>
 /// Drucker mit Marlin-Firmware, die OctoPrint per USB steuert. Klipper-Geräte, geschlossene Systeme und Delta-Drucker
 /// fehlen mit Absicht. Bei Delta-Druckern liegt der Nullpunkt in der Bettmitte, das passt nicht zur Bauraum-Prüfung.
-/// Nennen Quellen verschiedene Werte, gilt der kleinere. Für ältere Bowden-Drucker sind wie beim Ender-3 höchstens
-/// 240 °C eingetragen, weil dort üblicherweise ein PTFE-Schlauch bis an die Düse reicht.
+/// Nennen Quellen verschiedene Werte, gilt der kleinere. Bei älteren und einfachen Modellen sind wie beim Ender-3
+/// vorsichtshalber nur 240 °C eingetragen, weil dort oft ein PTFE-Schlauch bis an die Düse reicht.
 /// Werte vorhandener Einträge nicht ändern, sonst passen gespeicherte Einstellungen nicht mehr dazu.
 /// </summary>
 public static class DruckerListe
@@ -33,6 +33,7 @@ public static class DruckerListe
             new("CR-6 SE", 235, 235, 250, 240, 100),
             new("CR-6 Max", 400, 400, 400, 240, 90),
             new("CR-10", 300, 300, 400, 240, 100),
+            new("CR-10 Mini", 300, 220, 300, 240, 100),
             new("CR-10S", 300, 300, 400, 240, 100),
             new("CR-10 V2", 300, 300, 400, 240, 100),
             new("CR-10 V3", 300, 300, 400, 240, 100),
@@ -41,6 +42,7 @@ public static class DruckerListe
             new("CR-10 Max", 450, 450, 470, 240, 100),
             new("CR-10 S5", 500, 500, 500, 240, 60),
             new("CR-10 Smart Pro", 300, 300, 400, 300, 100),
+            new("CR-20", 220, 220, 250, 240, 100),
             new("CR-20 Pro", 220, 220, 250, 240, 100),
             new("CR-200B", 200, 200, 200, 240, 100),
             new("CR-M4", 450, 450, 470, 300, 100),
@@ -50,6 +52,7 @@ public static class DruckerListe
         [
             new("Prusa MINI", 180, 180, 180, 280, 100),
             new("Prusa MINI+", 180, 180, 180, 280, 100),
+            new("Prusa i3 MK2", 250, 210, 200, 290, 100),
             new("Prusa i3 MK2.5S", 250, 210, 210, 290, 100),
             new("Prusa i3 MK3", 250, 210, 210, 290, 120),
             new("Prusa i3 MK3S", 250, 210, 210, 290, 120),
@@ -59,6 +62,7 @@ public static class DruckerListe
             new("Prusa MK4", 250, 210, 220, 290, 120),
             new("Prusa MK4S", 250, 210, 220, 290, 120),
             new("Prusa CORE One", 250, 220, 270, 290, 120),
+            new("Prusa CORE One L", 300, 300, 330, 290, 120),
             new("Prusa XL", 360, 360, 360, 290, 120),
         ]),
         ("Anycubic",
@@ -105,23 +109,101 @@ public static class DruckerListe
             new("Artillery Genius Pro", 220, 220, 250, 240, 100),
             new("Artillery Hornet", 220, 220, 250, 240, 100),
             new("Artillery Sidewinder X1", 300, 300, 400, 240, 100),
+            new("Artillery Sidewinder X2", 300, 300, 400, 240, 100),
+            new("Artillery Sidewinder X3 Pro", 240, 240, 260, 300, 100),
             new("Artillery Sidewinder X3 Plus", 300, 300, 400, 300, 100),
         ]),
         ("Voxelab",
         [
             new("Voxelab Aquila", 220, 220, 250, 240, 100),
             new("Voxelab Aquila C2", 220, 220, 250, 240, 100),
+            new("Voxelab Aquila S2", 220, 220, 240, 300, 100),
             new("Voxelab Aquila X2", 220, 220, 250, 240, 100),
             new("Voxelab Aquila X3", 220, 220, 250, 250, 100),
-        ]),
-        ("LulzBot",
-        [
-            new("LulzBot Mini 2", 160, 160, 180, 300, 120),
-            new("LulzBot TAZ 6", 280, 280, 250, 280, 100),
+            new("Voxelab Aquila D1", 235, 235, 250, 300, 110),
         ]),
         ("Anet",
         [
+            new("Anet A6", 220, 220, 250, 240, 100),
             new("Anet A8", 220, 220, 240, 240, 100),
+            new("Anet A8 Plus", 300, 300, 350, 240, 90),
+            new("Anet E10", 220, 270, 300, 240, 100),
+            new("Anet ET4", 220, 220, 250, 240, 100),
+            new("Anet ET4 Pro", 220, 220, 250, 240, 100),
+            new("Anet ET5", 300, 300, 400, 240, 100),
+        ]),
+        ("BIQU",
+        [
+            new("BIQU B1", 235, 235, 270, 240, 100),
+            new("BIQU B1 SE Plus", 310, 310, 340, 240, 100),
+            new("BIQU BX", 250, 250, 250, 260, 100),
+        ]),
+        ("Eryone",
+        [
+            new("Eryone ER-20", 250, 220, 200, 240, 100),
+        ]),
+        ("Geeetech",
+        [
+            new("Geeetech A10", 220, 220, 260, 240, 100),
+            new("Geeetech A20", 255, 255, 255, 240, 100),
+            new("Geeetech A30", 320, 320, 300, 240, 90),
+            new("Geeetech Mizar S", 255, 255, 260, 240, 110),
+        ]),
+        ("JGMaker",
+        [
+            new("JGMaker A5S", 305, 305, 320, 240, 100),
+            new("JGMaker Magic", 220, 220, 250, 240, 110),
+        ]),
+        ("Kingroon",
+        [
+            new("Kingroon KP3S", 180, 180, 180, 240, 110),
+            new("Kingroon KP3S 3.0", 180, 180, 180, 240, 110),
+            new("Kingroon KP3S Pro", 200, 200, 200, 240, 100),
+        ]),
+        ("Longer",
+        [
+            new("Longer LK4 Pro", 220, 220, 250, 240, 100),
+            new("Longer LK5 Pro", 300, 300, 400, 240, 100),
+        ]),
+        ("LulzBot",
+        [
+            new("LulzBot Mini", 152, 152, 158, 280, 100),
+            new("LulzBot Mini 2", 160, 160, 180, 300, 120),
+            new("LulzBot TAZ 5", 298, 275, 250, 300, 120),
+            new("LulzBot TAZ 6", 280, 280, 250, 280, 100),
+            new("LulzBot TAZ Workhorse", 280, 280, 285, 290, 120),
+            new("LulzBot TAZ Pro", 280, 280, 285, 290, 120),
+            new("LulzBot TAZ SideKick 289", 162, 162, 181, 290, 120),
+        ]),
+        ("Monoprice",
+        [
+            new("Monoprice Select Mini V2", 120, 120, 120, 240, 60),
+            new("Monoprice Maker Select V2.1", 200, 200, 175, 240, 100),
+            new("Monoprice Maker Select Plus", 200, 200, 180, 240, 70),
+            new("Monoprice MP10", 300, 300, 400, 240, 110),
+        ]),
+        ("Sunlu",
+        [
+            new("Sunlu S8", 310, 310, 400, 240, 110),
+        ]),
+        ("Tronxy",
+        [
+            new("Tronxy XY-2 Pro", 255, 255, 260, 240, 100),
+            new("Tronxy X5SA", 330, 330, 400, 240, 100),
+            new("Tronxy X5SA Pro", 330, 330, 400, 240, 100),
+            new("Tronxy X5SA Pro 400", 400, 400, 400, 240, 100),
+        ]),
+        ("Two Trees",
+        [
+            new("Two Trees Bluer", 235, 235, 280, 240, 100),
+            new("Two Trees Sapphire Pro", 235, 235, 235, 240, 100),
+            new("Two Trees Sapphire Plus", 300, 300, 330, 240, 100),
+        ]),
+        ("Wanhao",
+        [
+            new("Wanhao Duplicator i3", 200, 200, 180, 240, 100),
+            new("Wanhao Duplicator 9 MK2", 300, 300, 400, 240, 100),
+            new("Wanhao Duplicator 12/230", 230, 230, 250, 240, 100),
         ]),
     ];
 

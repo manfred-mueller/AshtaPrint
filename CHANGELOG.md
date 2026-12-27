@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.7.0] - 2026-12-27
+
+### Features
+- **134 Drucker von 20 Herstellern.** Die Auswahl öffnet ein eigenes Fenster, nach Hersteller sortiert und mit Suchfeld. Bauraum und Höchsttemperaturen stehen gleich daneben. Aufgenommen sind Modelle, die OctoPrint per USB steuern kann.
+
 ## [0.6.0] - 2026-12-27
 
 ### Features
