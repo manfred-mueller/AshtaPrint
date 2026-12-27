@@ -69,10 +69,12 @@ public sealed class GeminiAnbieter : IKiAnbieter, IDisposable
                 nicht_erkennbar = Liste("Wichtiges, das auf dem Foto nicht zu sehen ist"),
                 vorschlag = new { type = "string", description = "Die eine Änderung in einem Satz" },
                 begruendung = new { type = "string" },
+                nachteil = new { type = "string", description = "Wichtigster Nachteil oder Aufwand der Änderung, ein kurzer Satz" },
+                bruch = new { type = "boolean", description = "true, wenn laut Foto oder Frage etwas gebrochen ist oder sich Schichten trennen" },
                 einstellung = new { type = "string", @enum = KiTexte.Einstellungen },
                 neuer_wert = new { type = new[] { "number", "null" }, description = "Neuer absoluter Wert in °C, %, mm oder mm/s, sonst null" },
             },
-            required = new[] { "sicher", "vielleicht", "nicht_erkennbar", "vorschlag", "begruendung", "einstellung", "neuer_wert" },
+            required = new[] { "sicher", "vielleicht", "nicht_erkennbar", "vorschlag", "begruendung", "nachteil", "bruch", "einstellung", "neuer_wert" },
         };
     }
 
@@ -98,7 +100,9 @@ public sealed class GeminiAnbieter : IKiAnbieter, IDisposable
         if (vorschlag.Length == 0) throw new JsonException("Vorschlag fehlt");
         return new KiAntwort(vorschlag, T("begruendung"), T("einstellung"),
             a.TryGetProperty("neuer_wert", out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null,
-            L("sicher"), L("vielleicht"), L("nicht_erkennbar"));
+            L("sicher"), L("vielleicht"), L("nicht_erkennbar"),
+            a.TryGetProperty("nachteil", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString()!.Trim() : "",
+            a.TryGetProperty("bruch", out var b) && b.ValueKind == JsonValueKind.True);
     }
 
     private static KiFehler Fehler(HttpStatusCode code, string text)

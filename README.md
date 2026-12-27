@@ -5,7 +5,7 @@ Es liest nur mit und kann am Drucker nichts auslösen.
 
 Im Tab „KI“ beurteilt Google Gemini auf Wunsch das Foto eines Testdrucks und schlägt genau eine Änderung vor.
 Dafür brauchst du einen eigenen Schlüssel aus Google AI Studio. Gesendet wird erst auf Klick und nur, was die Vorschau zeigt.
-Fotos werden vorher verkleinert und von Metadaten wie dem Aufnahmeort befreit.
+Fotos kannst du hineinziehen, auch direkt von einem per USB angeschlossenen Handy. Sie werden vorher verkleinert und von Metadaten wie dem Aufnahmeort befreit.
 
 - `Kern`: OctoPrint- und KI-Zugriff, G-Code-Auswertung, Regeln (ohne Oberfläche)
 - `App`: Fenster (WinForms, WebView2)

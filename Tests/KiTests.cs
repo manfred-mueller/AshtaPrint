@@ -107,4 +107,29 @@ public class KiTests
         Assert.Equal("Druckt", s.ZustandDeutsch);
         Assert.Equal("Etwas Neues", (s with { Zustand = "Etwas Neues" }).ZustandDeutsch);
     }
+
+    [Fact]
+    public async Task Bruch_aus_der_KI_Antwort_warnt_auch_ohne_Text()
+    {
+        var json = """{"sicher":[],"vielleicht":[],"nicht_erkennbar":[],"vorschlag":"Kühler drucken.","begruendung":"","nachteil":"Schichten haften schlechter.","bruch":true,"einstellung":"Düsentemperatur","neuer_wert":225}""";
+        using var g = new GeminiAnbieter("k", handler: new Fake(HttpStatusCode.OK, Huelle(json)));
+        var a = await g.FragenAsync(new("F", null));
+        Assert.True(a.Bruch);
+        Assert.Equal("Schichten haften schlechter.", a.Nachteil);
+        Assert.Contains("Bruch", KiTexte.Warnung(a, Petg, Drucker.Ender3Pro));
+        Assert.Null(KiTexte.Warnung(a with { Bruch = false }, Petg, Drucker.Ender3Pro));
+    }
+
+    [Fact]
+    public void Dateiliste_vom_Handy()
+    {
+        var d = new byte[4 + 2 * 592];
+        d[0] = 2;
+        Encoding.Unicode.GetBytes("20261227_105154.jpg").CopyTo(d, 4 + 72);
+        Encoding.Unicode.GetBytes("Zweites.jpg").CopyTo(d, 4 + 592 + 72);
+        Assert.Equal(["20261227_105154.jpg", "Zweites.jpg"], AblageListe.Namen(d));
+        d[0] = 200;   // falsche Anzahl darf nicht über das Ende lesen
+        Assert.Equal(2, AblageListe.Namen(d).Count);
+        Assert.Empty(AblageListe.Namen([1]));
+    }
 }

@@ -9,7 +9,8 @@ public sealed record KiFrage(string Text, byte[]? BildJpeg);
 /// <summary>Antwort in fester Form: ein Vorschlag, dazu getrennt nach Sicherheit, was zu sehen ist.</summary>
 public sealed record KiAntwort(
     string Vorschlag, string Begruendung, string Einstellung, double? NeuerWert,
-    IReadOnlyList<string> Sicher, IReadOnlyList<string> Vielleicht, IReadOnlyList<string> NichtErkennbar);
+    IReadOnlyList<string> Sicher, IReadOnlyList<string> Vielleicht, IReadOnlyList<string> NichtErkennbar,
+    string Nachteil = "", bool Bruch = false);
 
 /// <summary>Alle KI-Zugriffe laufen hierüber. Ein anderer Anbieter ist eine weitere Klasse.</summary>
 public interface IKiAnbieter
@@ -36,7 +37,9 @@ public static class KiTexte
         "Sieht ein Teil beschädigt oder unvollständig aus, sag das, auch wenn du nicht sicher bist. " +
         "Schlage genau eine Änderung vor, die als Erstes sinnvoll ist, mit konkretem Wert, wenn es einen gibt. " +
         "Ist nichts zu verbessern, sag das und wähle als Einstellung \"Keine\". " +
+        "Nenne ehrlich den wichtigsten Nachteil oder Aufwand dieser Änderung, zum Beispiel Stützen, längere Druckzeit oder schwächere Schichthaftung. " +
         "Trenne streng zwischen sicher Erkennbarem und Vermutungen. Rate nicht. " +
+        "Als sicher erkennbar zählt nur, was du selbst auf dem Foto siehst, nicht was nur in der Frage steht. " +
         "Nenne je Liste höchstens drei Punkte mit je höchstens 20 Wörtern, die Begründung in höchstens zwei Sätzen.";
 
     public const string FrageStandard = "Welche Druckfehler siehst du, und was sollte ich als Erstes ändern?";
@@ -74,8 +77,8 @@ public static class KiTexte
     /// <param name="g">Einstellungen des Drucks, falls bekannt und mitgeschickt.</param>
     public static string? Warnung(KiAntwort a, Filament f, Drucker d, string frage = "", GcodeInfo? g = null)
     {
-        if (GehtUmFestigkeit(frage) && a.Einstellung == Duese && (g?.DueseDruck is null || a.NeuerWert is null || a.NeuerWert < g.DueseDruck))
-            return "Vorsicht: Du hast einen Bruch beschrieben. Eine kühlere Düse lässt die Schichten meist schlechter haften und kann das Teil schwächer machen.";
+        if ((a.Bruch || GehtUmFestigkeit(frage)) && a.Einstellung == Duese && (g?.DueseDruck is null || a.NeuerWert is null || a.NeuerWert < g.DueseDruck))
+            return "Vorsicht: Hier geht es um einen Bruch oder schlechte Schichthaftung. Eine kühlere Düse lässt die Schichten meist schlechter haften und kann das Teil schwächer machen.";
         if (a.NeuerWert is not { } w) return null;
         if (a.Einstellung == Duese && w > d.DueseGrenze)
             return $"Vorsicht: {w:0} °C liegt über der eingetragenen Grenze von {d.DueseGrenze:0} °C für deinen Drucker.";

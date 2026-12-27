@@ -35,8 +35,14 @@ internal sealed class KiSeite : TabPage
         AllowDrop = true;
         Controls.Add(Bauen());
 
-        DragEnter += (_, a) => a.Effect = a.Data?.GetDataPresent(DataFormats.FileDrop) == true ? DragDropEffects.Copy : DragDropEffects.None;
-        DragDrop += (_, a) => { if (a.Data?.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } p) Setze(() => Foto.Laden(p[0])); };
+        // Das Antwortfeld nimmt Gezogenes sonst selbst entgegen und lehnt Fotos ab.
+        _antwort.AllowDrop = true;
+        foreach (Control c in new Control[] { this, _antwort })
+        {
+            c.DragEnter += (_, a) => a.Effect = Wirkung(a);
+            c.DragOver += (_, a) => a.Effect = Wirkung(a);
+            c.DragDrop += (_, a) => { if (a.Data is { } d) Uebernehmen(d); };
+        }
         _waehlen.Click += (_, _) =>
         {
             using var d = new OpenFileDialog { Filter = "Bilder|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Alle Dateien|*.*" };
@@ -111,16 +117,29 @@ internal sealed class KiSeite : TabPage
             _bildHinweis.Text = neu is null ? "Foto hierher ziehen, wählen oder einfügen." : $"{neu.Length / 1024} KB, verkleinert und ohne Aufnahmeort";
         }
         // GDI+ meldet unbekannte Formate wie HEIC als ArgumentException oder OutOfMemoryException.
-        catch (Exception ex) when (ex is ArgumentException or OutOfMemoryException or System.Runtime.InteropServices.ExternalException)
+        catch (Exception ex) when (ex is ArgumentException or OutOfMemoryException or System.Runtime.InteropServices.ExternalException and not System.Runtime.InteropServices.COMException)
         { Melden("Dieses Bildformat geht nicht. Bitte nimm JPG oder PNG. HEIC-Fotos vom iPhone musst du vorher umwandeln."); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Melden("Das Foto ließ sich nicht öffnen.\n\n" + ex.Message); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+        { Melden("Das Foto ließ sich nicht öffnen. Kommt es vom Handy, entsperre es und versuch es noch einmal.\n\n" + ex.Message); }
     }
 
     private void Einfuegen()
     {
-        if (Clipboard.ContainsImage() && Clipboard.GetImage() is { } b) Setze(() => { using (b) return Foto.Aufbereiten(b); });
-        else if (Clipboard.ContainsFileDropList() && Clipboard.GetFileDropList() is { Count: > 0 } l) Setze(() => Foto.Laden(l[0]!));
+        if (Clipboard.GetDataObject() is { } d && Ablage.HatFoto(d)) Uebernehmen(d);
         else Melden("In der Zwischenablage ist kein Bild.");
+    }
+
+    private static DragDropEffects Wirkung(DragEventArgs a) =>
+        !Ablage.HatFoto(a.Data) ? DragDropEffects.None
+        : a.AllowedEffect.HasFlag(DragDropEffects.Copy) ? DragDropEffects.Copy
+        : a.AllowedEffect & DragDropEffects.Link;
+
+    private void Uebernehmen(IDataObject d)
+    {
+        // Vom Handy kann das Kopieren einen Moment dauern.
+        UseWaitCursor = true;
+        try { Setze(() => Ablage.Foto(d) ?? throw new IOException("Darin war kein Foto.")); }
+        finally { UseWaitCursor = false; }
     }
 
     private void SchluesselEingeben()
@@ -148,7 +167,7 @@ internal sealed class KiSeite : TabPage
         {
             using var ki = new GeminiAnbieter(schluessel, e.KiModell);
             var a = await ki.FragenAsync(frage, _ende);
-            if (!IsDisposed) Zeige(a, KiTexte.Warnung(a, k.Filament, k.Drucker, text, datei));
+            if (!IsDisposed) Zeige(a, text, KiTexte.Warnung(a, k.Filament, k.Drucker, text, datei));
         }
         catch (OperationCanceledException) when (_ende.IsCancellationRequested) { }
         catch (KiFehler ex) { if (!IsDisposed) _antwort.Text = ex.Message; }
@@ -159,15 +178,15 @@ internal sealed class KiSeite : TabPage
         }
     }
 
-    private void Zeige(KiAntwort a, string? warnung)
+    private void Zeige(KiAntwort a, string text, string? warnung)
     {
-        void Absatz(string text, bool fett = false, Color? farbe = null)
+        void Absatz(string zeile, bool fett = false, Color? farbe = null)
         {
             _antwort.SelectionStart = _antwort.TextLength;
             using var schrift = new Font(Font, fett ? FontStyle.Bold : FontStyle.Regular);
             _antwort.SelectionFont = schrift;
             _antwort.SelectionColor = farbe ?? _antwort.ForeColor;
-            _antwort.AppendText(text + "\n");
+            _antwort.AppendText(zeile + "\n");
         }
         void Liste(string titel, IReadOnlyList<string> punkte)
         {
@@ -176,8 +195,10 @@ internal sealed class KiSeite : TabPage
             foreach (var p in punkte) Absatz("• " + p);
         }
         _antwort.Clear();
+        Absatz("Deine Frage: " + (text.Trim().Length > 0 ? text.Trim() : KiTexte.FrageStandard) + "\n", farbe: SystemColors.GrayText);
         Absatz(a.Vorschlag, fett: true);
         if (a.Begruendung.Length > 0) Absatz(a.Begruendung);
+        if (a.Nachteil.Length > 0) Absatz("Nachteil: " + a.Nachteil);
         if (warnung is not null) Absatz("\n⚠ " + warnung, fett: true, farbe: Color.OrangeRed);
         Liste("Sicher zu sehen", a.Sicher);
         Liste("Vielleicht", a.Vielleicht);

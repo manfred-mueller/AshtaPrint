@@ -44,9 +44,11 @@ internal static class Foto
         return s.ToArray();
     }
 
-    public static byte[] Laden(string pfad)
+    public static byte[] Laden(string pfad) => Laden(File.ReadAllBytes(pfad));
+
+    public static byte[] Laden(byte[] datei)
     {
-        using var s = new MemoryStream(File.ReadAllBytes(pfad));
+        using var s = new MemoryStream(datei);
         using var bild = Image.FromStream(s);
         return Aufbereiten(bild);
     }
