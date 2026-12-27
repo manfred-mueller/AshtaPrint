@@ -5,6 +5,7 @@
 ### Features
 - **Logo und Programmsymbol.** Ein Kalmar mit acht Armen, zwei Fangarme halten den KI-Funken.
 - **Upload-Zeitpunkt in der Druckliste.** Kennt OctoPrint zu einer Datei keinen Druck, steht dort, wann sie hochgeladen wurde.
+- **Menü.** „Datei → Beenden“ und „Hilfe → Über AshtaPrint“ mit Version, Lizenz und Links.
 
 ### Änderungen
 - **SmartScreen ist im Tab „OctoPrint“ aus.** Der Tab prüft keine Adressen mehr bei Microsoft. Links nach außen öffnen sich im normalen Browser.

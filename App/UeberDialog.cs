@@ -1,0 +1,53 @@
+namespace AshtaPrint;
+
+/// <summary>Version, Lizenz, Links und Markenhinweis.</summary>
+internal sealed class UeberDialog : Form
+{
+    public UeberDialog(Action<string> oeffnen)
+    {
+        Text = "Über " + Program.Titel;
+        Font = new Font("Segoe UI", 10);
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        MaximizeBox = MinimizeBox = ShowInTaskbar = false;
+        StartPosition = FormStartPosition.CenterParent;
+        AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        Padding = new Padding(16);
+
+        using var quelle = typeof(UeberDialog).Assembly.GetManifestResourceStream("logo.png")!;
+        using var bild = Image.FromStream(quelle);
+        var logo = new PictureBox { Image = new Bitmap(bild), SizeMode = PictureBoxSizeMode.Zoom, Size = new Size(130, 130), Margin = new Padding(0, 0, 16, 0) };
+        var titel = new Label { Text = Program.Titel, Font = new Font(Font.FontFamily, 18, FontStyle.Bold), AutoSize = true, Margin = new Padding(0) };
+        Disposed += (_, _) => { logo.Image?.Dispose(); titel.Font.Dispose(); };
+
+        var t = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Margin = new Padding(0) };
+        t.Controls.Add(titel);
+        // Hinter einem Pluszeichen steht nur die Kennung des Quellcode-Stands.
+        t.Controls.Add(Absatz("Version " + Application.ProductVersion.Split('+')[0], 0));
+        t.Controls.Add(Absatz("© 2026 Manfred Mueller. Freie Software unter der GNU General Public License, Version 2. Ohne jede Gewährleistung.", 10));
+        t.Controls.Add(Verweis("Webseite", "https://manfred-mueller.org/AshtaPrint/"));
+        t.Controls.Add(Verweis("Quellcode auf GitHub", "https://github.com/manfred-mueller/AshtaPrint"));
+        t.Controls.Add(Verweis("Lizenztext", "https://github.com/manfred-mueller/AshtaPrint/blob/main/LICENSE"));
+        t.Controls.Add(Absatz("Kompatibel mit OctoPrint. AshtaPrint gehört nicht zum OctoPrint-Projekt und wird nicht von ihm unterstützt.", 10));
+        t.Controls.Add(Verweis("OctoPrint is a registered trademark.", "https://octoprint.org"));
+        var ok = new Button { Text = "OK", AutoSize = true, DialogResult = DialogResult.OK, Anchor = AnchorStyles.Right, Margin = new Padding(0, 14, 0, 0) };
+        t.Controls.Add(ok);
+
+        var aussen = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, Location = new Point(16, 16) };
+        aussen.Controls.Add(logo, 0, 0);
+        aussen.Controls.Add(t, 1, 0);
+        Controls.Add(aussen);
+        AcceptButton = CancelButton = ok;
+        ActiveControl = ok;
+
+        static Label Absatz(string text, int oben) =>
+            new() { Text = text, AutoSize = true, MaximumSize = new Size(400, 0), Margin = new Padding(0, oben, 0, 6) };
+
+        LinkLabel Verweis(string text, string ziel)
+        {
+            var l = new LinkLabel { Text = text, AutoSize = true, Margin = new Padding(0, 0, 0, 4) };
+            l.LinkClicked += (_, _) => oeffnen(ziel);
+            return l;
+        }
+    }
+}

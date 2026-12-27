@@ -52,6 +52,8 @@ internal sealed class Hauptfenster : Form
         _ki = new KiSeite(() => new DruckKontext(_filament.SelectedItem as Filament ?? _e.Filamente[0], _e.Drucker, _info, _infoName, _client), () => _e, Speichern, _ende.Token);
         tabs.TabPages.Add(_ki);
         Controls.Add(tabs);
+        // Nach den Tabs hinzugefügt, damit das Menü darüber Platz bekommt.
+        Controls.Add(MainMenuStrip = BaueMenue());
 
         tabHilfe.DragEnter += (_, a) => a.Effect = Gezogen(a) is null ? DragDropEffects.None : DragDropEffects.Copy;
         tabHilfe.DragDrop += async (_, a) => { if (Gezogen(a) is { } p) await PruefePcAsync(p); };
@@ -68,6 +70,20 @@ internal sealed class Hauptfenster : Form
         _takt.Tick += async (_, _) => await StatusAsync();
         Load += async (_, _) => await StartAsync();
         FormClosing += (_, _) => Beenden();
+    }
+
+    private MenuStrip BaueMenue()
+    {
+        var beenden = new ToolStripMenuItem("&Beenden", null, (_, _) => Close()) { ShortcutKeyDisplayString = "Alt+F4" };
+        var ueber = new ToolStripMenuItem($"&Über {Program.Titel} …", null, (_, _) =>
+        {
+            using var d = new UeberDialog(ImBrowserOeffnen);
+            d.ShowDialog(this);
+        });
+        var m = new MenuStrip { Font = Font };
+        m.Items.Add(new ToolStripMenuItem("&Datei", null, beenden));
+        m.Items.Add(new ToolStripMenuItem("&Hilfe", null, ueber));
+        return m;
     }
 
     private Control BaueAssistent()
