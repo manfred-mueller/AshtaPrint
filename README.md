@@ -15,15 +15,12 @@ Den Schlüssel brauchst du nur für den Tab „KI“. Alles andere geht ohne.
 
 1. Öffne [Google AI Studio, Seite „API Keys“](https://aistudio.google.com/apikey) und melde dich mit deinem Google-Konto an. Google verlangt ein Mindestalter von 18 Jahren.
 2. Bestätige die Nutzungsbedingungen. Neue Nutzer bekommen dabei automatisch ein Projekt und einen Schlüssel. Sonst klicke auf **Create API key**.
-3. Aktiviere für das Projekt die Abrechnung, wenn du im Europäischen Wirtschaftsraum bist (siehe unten).
-4. Kopiere den Schlüssel.
-5. Klicke in AshtaPrint im Tab „KI“ auf **Schlüssel …**, füge ihn ein und klicke auf **Speichern**.
+3. Kopiere den Schlüssel.
+4. Klicke in AshtaPrint im Tab „KI“ auf **Schlüssel …**, füge ihn ein und klicke auf **Speichern**.
 
 Windows speichert den Schlüssel verschlüsselt für dein Benutzerkonto. Behandle ihn wie ein Passwort: nicht weitergeben, nicht in Screenshots oder Fehlerberichten zeigen. Ist er doch einmal öffentlich geworden, lege in AI Studio einen neuen an und schalte den alten ab.
 
-**Europäischer Wirtschaftsraum:** Laut den [Gemini-Bedingungen](https://ai.google.dev/gemini-api/terms) dürfen Programme, die die Gemini-API nutzen, Menschen im EWR nur mit den bezahlten Diensten angeboten werden. Als bezahlt gilt der Zugriff über ein Projekt mit aktivem Abrechnungskonto. Verwende dort deshalb einen Schlüssel mit aktivierter Abrechnung. Laut [Google](https://ai.google.dev/gemini-api/docs/billing) sind dafür mindestens 5 US-Dollar Guthaben im Voraus nötig. Die Kosten rechnet Google direkt mit dir ab, und du kannst dort ein monatliches Limit setzen.
-
-Stand der Angaben: Dezember 2026. Das ist ein Hinweis und keine Rechtsberatung, es gelten die Bedingungen von Google.
+AshtaPrint enthält keinen API-Schlüssel. Du verwendest deinen eigenen, und dafür gelten die [Bedingungen von Google](https://ai.google.dev/gemini-api/terms). Ob du den kostenlosen oder den bezahlten Dienst nutzt, entscheidest du selbst.
 
 ## Aufbau und Bauen
 
