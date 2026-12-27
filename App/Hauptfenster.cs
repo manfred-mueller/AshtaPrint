@@ -14,6 +14,7 @@ internal sealed class Hauptfenster : Form
     private int _webSuche;
     private bool _navigiert;
     private bool _webBereit;
+    private const string SucheText = "Suche OctoPrint …";
     private ulong _webNavigation;
     private bool _seiteDa;
     private readonly TextBox _adresse = new() { Width = 240 };
@@ -53,7 +54,7 @@ internal sealed class Hauptfenster : Form
         var tabWeb = new TabPage("OctoPrint");
         tabWeb.Controls.Add(_web);
         tabWeb.Controls.Add(_startbild);
-        _startbild.Zeige("Verbinde mit OctoPrint …");
+        _startbild.Zeige(SucheText);
         var tabHilfe = new TabPage("Assistent") { Padding = new Padding(8), AllowDrop = true };
         tabHilfe.Controls.Add(BaueAssistent());
         tabs.TabPages.Add(tabWeb);
@@ -85,7 +86,7 @@ internal sealed class Hauptfenster : Form
         _filament.SelectedIndexChanged += (_, _) => { if (_info is not null) ZeigeBefunde(); _ki.Aktualisieren(); };
         _befunde.SelectedIndexChanged += (_, _) =>
             _erklaerung.Text = _befunde.SelectedItems.Count > 0 ? ((Befund)_befunde.SelectedItems[0].Tag!).Erklaerung : "";
-        _startbild.Versuchen += (_, _) => WebErneut();
+        _startbild.Versuchen += (_, _) => JetztVersuchen();
         _takt.Tick += async (_, _) => await StatusAsync();
         Load += async (_, _) => await StartAsync();
         FormClosing += (_, _) => Beenden();
@@ -188,7 +189,7 @@ internal sealed class Hauptfenster : Form
     {
         int suche = ++_webSuche;
         _seiteDa = _navigiert = false;
-        _startbild.Zeige("Verbinde mit OctoPrint …");
+        _startbild.Zeige(SucheText);
         try
         {
             _webBasis = OctoPrintClient.BasisAdresse(adresse);
@@ -264,7 +265,7 @@ internal sealed class Hauptfenster : Form
     /// </summary>
     private async Task SucheAsync(int suche)
     {
-        bool warWeg = false;
+        bool warWeg = false, ersteRunde = true;
         try
         {
             while (_webBasis is { } basis)
@@ -283,12 +284,20 @@ internal sealed class Hauptfenster : Form
                     warWeg = false;
                     WebErneut();
                 }
-                else _startbild.Zeige("Warte auf OctoPrint …", "Der Rechner antwortet, die Seite ist aber noch nicht da. Vielleicht startet OctoPrint gerade.");
+                else if (!ersteRunde) _startbild.Zeige("Warte auf OctoPrint …", "Der Rechner antwortet, die Seite ist aber noch nicht da. Vielleicht startet OctoPrint gerade.");
+                ersteRunde = false;
                 await Task.Delay(2500, _ende.Token);
                 if (IsDisposed || _seiteDa || suche != _webSuche) return;
             }
         }
         catch (OperationCanceledException) { /* Fenster wird geschlossen */ }
+    }
+
+    private void JetztVersuchen()
+    {
+        _startbild.Zeige(SucheText);
+        WebErneut();
+        _ = SucheAsync(++_webSuche);
     }
 
     private void WebErneut()
