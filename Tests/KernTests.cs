@@ -230,8 +230,41 @@ public class ClientTests
         Assert.Equal(["petg", "PLA", "TPU", "ABS"], Filament.Ergaenzt([eigen]).Select(f => f.Name));
         Assert.Same(Drucker.Ender3Pro, Drucker.Zugeordnet(new("Ender-3 Pro", 220, 220, 250, 240)));
         Assert.Equal("Ender-3 Pro (angepasst)", Drucker.Zugeordnet(new("Ender-3 Pro", 220, 220, 250, 280)).Name);
-        Assert.Equal(12, Drucker.Vorgaben.Select(d => d.Name).Distinct().Count());
     }
+
+    [Fact]
+    public void Druckerliste_ist_eindeutig_und_plausibel()
+    {
+        Assert.Equal(Drucker.Vorgaben.Count, Drucker.Vorgaben.Select(d => d.Name.ToLowerInvariant()).Distinct().Count());
+        Assert.All(Drucker.Vorgaben, d =>
+        {
+            Assert.InRange(d.Breite, 100, 500);
+            Assert.InRange(d.Tiefe, 100, 500);
+            Assert.InRange(d.Hoehe, 100, 500);
+            Assert.InRange(d.DueseGrenze, 230, 300);
+            Assert.InRange(d.BettGrenze!.Value, 50, 130);
+        });
+        // Diese Namen und Werte stecken in gespeicherten Einstellungen aus 0.6.
+        Drucker[] alt =
+        [
+            new("Ender-3", 220, 220, 250, 240, 100), new("Ender-3 Pro", 220, 220, 250, 240, 100), new("Ender-3 V2", 220, 220, 250, 240, 100),
+            new("Ender-3 S1", 220, 220, 270, 260, 100), new("Ender-3 S1 Pro", 220, 220, 270, 300, 110), new("Ender-3 V3 SE", 220, 220, 250, 260, 100),
+            new("Prusa MINI+", 180, 180, 180, 280, 100), new("Prusa i3 MK3S+", 250, 210, 210, 290, 120), new("Prusa MK4S", 250, 210, 220, 290, 120),
+            new("Anycubic Kobra 2", 220, 220, 250, 260, 110), new("Elegoo Neptune 3 Pro", 225, 225, 280, 260, 100), new("Sovol SV06", 220, 220, 250, 300, 100),
+        ];
+        Assert.All(alt, d => Assert.Contains(d, Drucker.Vorgaben));
+    }
+
+    [Theory]
+    [InlineData("ender 3 pro", "Ender-3 Pro")]
+    [InlineData("creality ender3", "Ender-3 V2")]
+    [InlineData("MK3S+", "Prusa i3 MK3S+")]
+    [InlineData("kobra2", "Anycubic Kobra 2 Neo")]
+    public void Suche_findet_Drucker(string text, string erwartet) =>
+        Assert.Contains(DruckerListe.Suche(text), t => t.Modell.Name == erwartet);
+
+    [Fact]
+    public void Suche_ohne_Treffer_ist_leer() => Assert.Empty(DruckerListe.Suche("gibt es nicht"));
 
     [Fact]
     public async Task ABS_auf_dem_Ender_warnt_vor_zu_viel_Hitze()

@@ -28,23 +28,8 @@ public sealed record Filament(string Name, double DueseVon, double DueseBis, dou
 /// </summary>
 public sealed record Drucker(string Name, double Breite, double Tiefe, double Hoehe, double DueseGrenze, double? BettGrenze = null)
 {
-    public static Drucker Ender3Pro { get; } = new("Ender-3 Pro", 220, 220, 250, 240, 100);
-
-    public static IReadOnlyList<Drucker> Vorgaben { get; } =
-    [
-        new("Ender-3", 220, 220, 250, 240, 100),
-        Ender3Pro,
-        new("Ender-3 V2", 220, 220, 250, 240, 100),
-        new("Ender-3 S1", 220, 220, 270, 260, 100),
-        new("Ender-3 S1 Pro", 220, 220, 270, 300, 110),
-        new("Ender-3 V3 SE", 220, 220, 250, 260, 100),
-        new("Prusa MINI+", 180, 180, 180, 280, 100),
-        new("Prusa i3 MK3S+", 250, 210, 210, 290, 120),
-        new("Prusa MK4S", 250, 210, 220, 290, 120),
-        new("Anycubic Kobra 2", 220, 220, 250, 260, 110),
-        new("Elegoo Neptune 3 Pro", 225, 225, 280, 260, 100),
-        new("Sovol SV06", 220, 220, 250, 300, 100),
-    ];
+    public static IReadOnlyList<Drucker> Vorgaben { get; } = [.. DruckerListe.Gruppen.SelectMany(g => g.Modelle)];
+    public static Drucker Ender3Pro { get; } = Vorgaben.Single(d => d.Name == "Ender-3 Pro");
 
     /// <summary>
     /// Ordnet einen gespeicherten Drucker einer Vorgabe zu. Bis 0.5 gab es nur den Ender-3 Pro ohne Bettgrenze,

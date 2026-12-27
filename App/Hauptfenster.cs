@@ -21,7 +21,7 @@ internal sealed class Hauptfenster : Form
     private readonly Button _verbinden = new() { Text = "Verbinden", AutoSize = true };
     private readonly Label _status = new() { AutoSize = true, Margin = new Padding(3, 8, 3, 8) };
     private readonly ComboBox _filament = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
-    private readonly ComboBox _drucker = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
+    private readonly Button _drucker = new() { AutoSize = true, MinimumSize = new Size(180, 0) };
     private readonly Button _eigener = new() { Text = "Eigener Drucker …", AutoSize = true };
     private readonly Button _erklaeren = new() { Text = "Fehler erklären …", AutoSize = true };
     private readonly Button _vomPc = new() { Text = "Datei vom PC prüfen …", AutoSize = true };
@@ -76,13 +76,7 @@ internal sealed class Hauptfenster : Form
         _vomPi.Click += async (_, _) => await PruefePiAsync();
         _erklaeren.Click += (_, _) => FehlerErklaeren();
         _eigener.Click += (_, _) => EigenerDrucker();
-        _drucker.SelectionChangeCommitted += (_, _) =>
-        {
-            if (_drucker.SelectedItem is not Drucker d || d == _e.Drucker) return;
-            _e.Drucker = d;
-            Speichern();
-            DruckerGeaendert();
-        };
+        _drucker.Click += (_, _) => DruckerWaehlen();
         _filament.SelectedIndexChanged += (_, _) => { if (_info is not null) ZeigeBefunde(); _ki.Aktualisieren(); };
         _befunde.SelectedIndexChanged += (_, _) =>
             _erklaerung.Text = _befunde.SelectedItems.Count > 0 ? ((Befund)_befunde.SelectedItems[0].Tag!).Erklaerung : "";
@@ -143,7 +137,7 @@ internal sealed class Hauptfenster : Form
         }
         _adresse.Text = _e.Adresse;
         foreach (var f in _e.Filamente) _filament.Items.Add(f);
-        FuelleDrucker();
+        ZeigeDrucker();
         _filament.SelectedIndex = Math.Max(0, _e.Filamente.FindIndex(f => f.Name == _e.LetztesFilament));
 
         // Beides zugleich: Die Statusabfrage wartet bis zu 15 Sekunden, so lange soll die Ansicht nicht stillstehen.
@@ -154,13 +148,17 @@ internal sealed class Hauptfenster : Form
         await status;
     }
 
-    private void FuelleDrucker()
+    // Ein „&“ im Namen wäre sonst ein Tastenkürzel.
+    private void ZeigeDrucker() => _drucker.Text = _e.Drucker.Name.Replace("&", "&&") + " …";
+
+    private void DruckerWaehlen()
     {
-        _drucker.Items.Clear();
-        foreach (var d in Drucker.Vorgaben) _drucker.Items.Add(d);
-        if (_e.EigenerDrucker is { } eigener) _drucker.Items.Add(eigener);
-        if (!_drucker.Items.Contains(_e.Drucker)) _drucker.Items.Add(_e.Drucker);
-        _drucker.SelectedItem = _e.Drucker;
+        using var d = new DruckerAuswahl(_e.Drucker, _e.EigenerDrucker);
+        if (d.ShowDialog(this) != DialogResult.OK || d.Ergebnis == _e.Drucker) return;
+        _e.Drucker = d.Ergebnis;
+        Speichern();
+        ZeigeDrucker();
+        DruckerGeaendert();
     }
 
     private void EigenerDrucker()
@@ -169,7 +167,7 @@ internal sealed class Hauptfenster : Form
         if (d.ShowDialog(this) != DialogResult.OK) return;
         _e.EigenerDrucker = _e.Drucker = d.Ergebnis;
         Speichern();
-        FuelleDrucker();
+        ZeigeDrucker();
         DruckerGeaendert();
     }
 
