@@ -35,6 +35,7 @@ public static class KiTexte
         "Ist etwas gebrochen oder haften Schichten schlecht, geht es um Festigkeit: Denke an Form und Dicke des Bauteils, Druckrichtung, Wandzahl, Füllung und Schichthaftung, " +
         "und schlage dann keine kühlere Düse und keinen stärkeren Lüfter vor. " +
         "Sieht ein Teil beschädigt oder unvollständig aus, sag das, auch wenn du nicht sicher bist. " +
+        "Sind Einstellungen angegeben, gehe von diesen Werten aus und schlage nichts vor, was schon so eingestellt ist. " +
         "Schlage genau eine Änderung vor, die als Erstes sinnvoll ist, mit konkretem Wert, wenn es einen gibt. " +
         "Ist nichts zu verbessern, sag das und wähle als Einstellung \"Keine\". " +
         "Nenne ehrlich den wichtigsten Nachteil oder Aufwand dieser Änderung, zum Beispiel Stützen, längere Druckzeit oder schwächere Schichthaftung. " +
@@ -62,6 +63,7 @@ public static class KiTexte
         Zeile("Bett", g.Bett, "°C");
         Zeile("Schichthöhe", g.Schichthoehe, "mm");
         Zeile("Lüfter meist", g.LuefterProzent, "%");
+        if (g.Wandzahl is { } n) t.AppendLine(g.WandzahlGeschaetzt ? $"- Wände: etwa {n} (aus den Bahnen geschätzt)" : $"- Wände: {n}");
         foreach (var (name, wert) in g.ProfilAenderungen.Where(p => p.Key.All(c => char.IsAsciiLetterOrDigit(c) || c == '_') && p.Value.Length <= 30).Take(20))
             t.AppendLine($"- Cura {name}: {wert}");
         return t.ToString().TrimEnd();

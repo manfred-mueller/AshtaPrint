@@ -54,6 +54,19 @@ public class GcodeTests
     }
 
     [Fact]
+    public async Task Wandzahl_aus_Bahnen_oder_Profil()
+    {
+        const string schicht = ";LAYER:0\nG0 X0 Y0\n;TYPE:WALL-INNER\nG1 X1 Y0 E1\nG1 X1 Y1 E2\nG0 X2 Y2\nG1 X3 E3\nG1 F600 E1\n;TYPE:WALL-OUTER\nG1 X4 E4\n;TYPE:FILL\nG0 X1\nG1 X9 E9\n";
+        var g = await Text(schicht);
+        Assert.Equal(3, g.Wandzahl);
+        Assert.True(g.WandzahlGeschaetzt);
+        g = await Text(schicht + ";SETTING_3 {\"extruder_quality\": [\"[values]\\\\nwall_line_count = 5\\\\n\"]}\n");
+        Assert.Equal(5, g.Wandzahl);
+        Assert.False(g.WandzahlGeschaetzt);
+        Assert.Null((await Text("G28\n")).Wandzahl);
+    }
+
+    [Fact]
     public async Task Leere_Datei_stuerzt_nicht_ab()
     {
         var b = Regeln.Pruefen(await Text(""), Pla, Drucker.Ender3Pro);
@@ -133,6 +146,27 @@ public class ClientTests
         var g = await c.DateiLesenAsync("local", "ordner/a b.gcode");
         Assert.Equal(TimeSpan.FromMinutes(1), g.Druckzeit);
         Assert.Equal("http://octopi.local/downloads/files/local/ordner/a%20b.gcode", h.Anfragen[^1].RequestUri!.AbsoluteUri);
+    }
+
+    [Fact]
+    public async Task Dateiliste_mit_Ordnern_zuletzt_gedruckte_zuerst()
+    {
+        var h = new Fake(_ => J("""
+            {"files":[
+              {"name":"neu.gcode","display":"neu.gcode","path":"neu.gcode","type":"machinecode","date":1798000300},
+              {"name":"o","type":"folder","path":"o","children":[
+                {"name":"b.gcode","display":"Bö.gcode","path":"o/b.gcode","type":"machinecode","date":1798000000,"prints":{"success":1,"failure":0,"last":{"success":true,"date":1798000200.5}}}]},
+              {"name":"a.gcode","path":"a.gcode","type":"machinecode","date":1798000000,"prints":{"last":{"success":false,"date":1798000100}}},
+              {"name":"x.stl","path":"x.stl","type":"model"}]}
+            """));
+        using var c = new OctoPrintClient("octopi.local", "k", h);
+        var l = await c.DateienAsync();
+        Assert.Equal(["Bö.gcode", "a.gcode", "neu.gcode"], l.Select(d => d.Name));
+        Assert.Equal("o/b.gcode", l[0].Pfad);
+        Assert.True(l[0].Erfolg);
+        Assert.False(l[1].Erfolg);
+        Assert.Null(l[2].Gedruckt);
+        Assert.Equal(HttpMethod.Get, Assert.Single(h.Anfragen).Method);
     }
 
     [Fact]

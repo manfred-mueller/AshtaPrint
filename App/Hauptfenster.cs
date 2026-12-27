@@ -47,7 +47,7 @@ internal sealed class Hauptfenster : Form
         tabHilfe.Controls.Add(BaueAssistent());
         tabs.TabPages.Add(tabWeb);
         tabs.TabPages.Add(tabHilfe);
-        _ki = new KiSeite(() => new DruckKontext(_filament.SelectedItem as Filament ?? _e.Filamente[0], _e.Drucker, _info, _infoName), () => _e, Speichern, _ende.Token);
+        _ki = new KiSeite(() => new DruckKontext(_filament.SelectedItem as Filament ?? _e.Filamente[0], _e.Drucker, _info, _infoName, _client), () => _e, Speichern, _ende.Token);
         tabs.TabPages.Add(_ki);
         Controls.Add(tabs);
 

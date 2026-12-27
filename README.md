@@ -4,7 +4,7 @@ Windows-Programm, das OctoPrint anzeigt und G-Code vor dem Druck mit festen Rege
 Es liest nur mit und kann am Drucker nichts auslösen.
 
 Im Tab „KI“ beurteilt Google Gemini auf Wunsch das Foto eines Testdrucks und schlägt genau eine Änderung vor.
-Dafür brauchst du einen eigenen Schlüssel aus Google AI Studio. Gesendet wird erst auf Klick und nur, was die Vorschau zeigt.
+Dafür brauchst du einen eigenen Schlüssel aus Google AI Studio. Wählst du den passenden Druck aus der Liste vom Pi, kennt die KI auch deine Einstellungen. Gesendet wird erst auf Klick und nur, was die Vorschau zeigt.
 Fotos kannst du hineinziehen, auch direkt von einem per USB angeschlossenen Handy. Sie werden vorher verkleinert und von Metadaten wie dem Aufnahmeort befreit.
 
 - `Kern`: OctoPrint- und KI-Zugriff, G-Code-Auswertung, Regeln (ohne Oberfläche)

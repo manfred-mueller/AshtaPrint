@@ -26,6 +26,9 @@ public sealed record DruckStatus(string Zustand, double? Duese, double? DueseSol
     };
 }
 
+/// <summary>Eine Druckdatei auf dem Pi. Gedruckt ist null, wenn OctoPrint keinen Druck davon kennt.</summary>
+public sealed record PiDatei(string Name, string Pfad, DateTimeOffset? Gedruckt, bool Erfolg, DateTimeOffset? Hochgeladen);
+
 /// <summary>Antwort auf eine Verbindungsanfrage: Diese Seite öffnet der Benutzer und bestätigt dort.</summary>
 public sealed record Anfrage(string Token, string? BestaetigungsSeite);
 
@@ -120,6 +123,30 @@ public sealed class OctoPrintClient : IDisposable
             Zahl(fortschritt, "completion"),
             Zahl(fortschritt, "printTimeLeft") is { } s ? TimeSpan.FromSeconds(s) : null,
             Text(j, "error"));
+    }
+
+    /// <summary>Druckdateien im Speicher des Pi, zuletzt gedruckte zuerst.</summary>
+    public async Task<IReadOnlyList<PiDatei>> DateienAsync(CancellationToken ct = default)
+    {
+        using var doc = await JsonAsync("api/files/local?recursive=true", ct);
+        var alle = new List<PiDatei>();
+        Sammle(Kind(doc?.RootElement, "files"));
+        return [.. alle.OrderByDescending(d => d.Gedruckt ?? DateTimeOffset.MinValue).ThenByDescending(d => d.Hochgeladen ?? DateTimeOffset.MinValue)];
+
+        void Sammle(JsonElement? liste)
+        {
+            if (liste is not { ValueKind: JsonValueKind.Array } l) return;
+            foreach (var e in l.EnumerateArray())
+            {
+                if (Text(e, "type") == "folder") { Sammle(Kind(e, "children")); continue; }
+                if (Text(e, "type") != "machinecode" || Text(e, "path") is not { } pfad) continue;
+                var letzter = Kind(Kind(e, "prints"), "last");
+                alle.Add(new PiDatei(Text(e, "display") ?? Text(e, "name") ?? pfad, pfad, Zeitpunkt(letzter),
+                    Kind(letzter, "success") is { ValueKind: JsonValueKind.True }, Zeitpunkt(e)));
+            }
+        }
+        static DateTimeOffset? Zeitpunkt(JsonElement? e) =>
+            Zahl(e, "date") is > 0 and < 1e11 and var s ? DateTimeOffset.FromUnixTimeSeconds((long)s) : null;
     }
 
     /// <summary>Lädt eine G-Code-Datei vom Pi und wertet sie aus.</summary>

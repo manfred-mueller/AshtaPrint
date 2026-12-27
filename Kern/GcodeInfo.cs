@@ -31,6 +31,13 @@ public sealed class GcodeInfo
     /// </summary>
     public double? LuefterProzent { get; private set; }
 
+    /// <summary>
+    /// Zahl der Wände. Steht sie nicht als geänderter Wert in der Datei, wird sie aus den Bahnen geschätzt:
+    /// innere je äußere Wandbahn, davon der häufigste Wert aller Schichten. Curas Vorgabe hängt vom Material ab und steht nicht in der Datei.
+    /// </summary>
+    public int? Wandzahl { get; private set; }
+    public bool WandzahlGeschaetzt { get; private set; }
+
     public bool HatHoming { get; private set; }
     public bool HatBettmessung { get; private set; }
     /// <summary>True, wenn G29 läuft, bevor auf das warme Bett gewartet wurde.</summary>
@@ -47,12 +54,22 @@ public sealed class GcodeInfo
         bool inSchicht = false, bettGewartet = false;
         double luefter = 0;
         var luefterJeSchicht = new Dictionary<double, int>();
+        int wand = 0, aussen = 0, innen = 0;   // wand: 0 keine, 1 außen, 2 innen
+        bool inBahn = false;
+        var waendeJeSchicht = new Dictionary<int, int>();
+        void SchichtZaehlen()
+        {
+            if (aussen > 0) { int w = 1 + (int)Math.Round((double)innen / aussen); waendeJeSchicht[w] = waendeJeSchicht.GetValueOrDefault(w) + 1; }
+            aussen = innen = 0;
+        }
 
         while (await reader.ReadLineAsync(ct) is { } roh)
         {
             if (roh.StartsWith(";SETTING_3 ", StringComparison.Ordinal)) { setting3.Append(roh, 11, roh.Length - 11); continue; }
-            if (roh.StartsWith(';')) 
+            if (roh.StartsWith(';'))
             {
+                if (roh.StartsWith(";LAYER:")) { SchichtZaehlen(); wand = 0; }
+                else if (roh.StartsWith(";TYPE:")) { wand = roh.StartsWith(";TYPE:WALL-OUTER") ? 1 : roh.StartsWith(";TYPE:WALL-INNER") ? 2 : 0; inBahn = false; }
                 // Zählt die Stufe am Ende der jeweils vorigen Schicht.
                 if (inSchicht && roh.StartsWith(";LAYER:")) luefterJeSchicht[luefter] = luefterJeSchicht.GetValueOrDefault(luefter) + 1;
                 info.Kommentar(roh, ref inSchicht);
@@ -63,8 +80,18 @@ public sealed class GcodeInfo
             int semikolon = zeile.IndexOf(';');
             if (semikolon >= 0) zeile = zeile[..semikolon];
             zeile = zeile.Trim();
-            // Bewegungen machen fast die ganze Datei aus und sind hier uninteressant.
-            if (zeile.Length == 0 || zeile.StartsWith("G0 ") || zeile.StartsWith("G1 ")) continue;
+            if (zeile.Length == 0) continue;
+            // Bewegungen machen fast die ganze Datei aus. Gebraucht wird nur, wo eine Wandbahn beginnt.
+            if (zeile.StartsWith("G0 ")) { inBahn = false; continue; }
+            if (zeile.StartsWith("G1 "))
+            {
+                if (wand > 0 && !inBahn && zeile.Contains('E') && (zeile.Contains('X') || zeile.Contains('Y')))
+                {
+                    inBahn = true;
+                    if (wand == 1) aussen++; else innen++;
+                }
+                continue;
+            }
 
             var teile = zeile.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             double? s = Parameter(teile, 'S');
@@ -102,6 +129,9 @@ public sealed class GcodeInfo
         }
         if (luefterJeSchicht.Count > 0) info.LuefterProzent = Math.Round(luefterJeSchicht.MaxBy(x => x.Value).Key / 255 * 100);
         info.ProfilAenderungen = LeseProfil(setting3.ToString());
+        SchichtZaehlen();
+        if (info.ProfilAenderungen.TryGetValue("wall_line_count", out var fest) && int.TryParse(fest, out var n)) info.Wandzahl = n;
+        else if (waendeJeSchicht.Count > 0) (info.Wandzahl, info.WandzahlGeschaetzt) = (waendeJeSchicht.MaxBy(x => x.Value).Key, true);
         return info;
     }
 
