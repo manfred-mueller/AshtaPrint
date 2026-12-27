@@ -13,6 +13,33 @@ Fotos kannst du hineinziehen, auch direkt von einem per USB angeschlossenen Hand
 
 **[Neueste Version herunterladen](https://github.com/manfred-mueller/AshtaPrint/releases/latest)** (64-Bit-Windows) · [Webseite](https://manfred-mueller.org/AshtaPrint/)
 
+## Erste Schritte
+
+Du brauchst einen PC mit 64-Bit-Windows und ein laufendes OctoPrint im selben Netzwerk, zum Beispiel OctoPi auf einem Raspberry Pi.
+
+**Installieren**
+
+1. Lade unter [Neueste Version](https://github.com/manfred-mueller/AshtaPrint/releases/latest) die Datei `AshtaPrint-Setup-….exe` herunter.
+2. Starte sie und folge dem Setup. Es braucht Administratorrechte, weil AshtaPrint für alle Benutzer installiert wird.
+
+**Mit OctoPrint verbinden**
+
+1. Starte AshtaPrint. Nutzt du OctoPi mit den üblichen Einstellungen, erscheint im Tab „OctoPrint“ gleich die gewohnte Oberfläche.
+2. Öffne den Tab „Assistent“. Bei „OctoPrint-Adresse“ steht `http://octopi.local`. Rufst du OctoPrint im Browser unter einer anderen Adresse auf, trage diese ein.
+3. Klicke auf **Verbinden**. In deinem Browser öffnet sich eine Seite von OctoPrint. Melde dich dort an, falls nötig, und erlaube AshtaPrint den Zugriff.
+4. Zeigt der Tab „Assistent“ danach den Zustand und die Temperaturen des Druckers, bist du verbunden. Das machst du nur einmal, AshtaPrint merkt sich die Verbindung.
+
+**Die erste Datei prüfen**
+
+1. Wähle im Tab „Assistent“ deinen Drucker und dein Filament.
+2. Klicke auf **Datei vom PC prüfen …** oder ziehe eine G-Code-Datei in das Fenster. Hast du in OctoPrint schon eine Datei gewählt, nimm **Gewählte Datei in OctoPrint prüfen**.
+3. Klicke auf ein Ergebnis in der Liste. Darunter steht, was es bedeutet.
+
+**Wenn „Kein Kontakt zu OctoPrint“ erscheint**
+
+- Ist der Raspberry Pi eingeschaltet? Nach dem Einschalten braucht er etwas Zeit, AshtaPrint versucht es von selbst weiter.
+- Lässt sich OctoPrint im Browser unter derselben Adresse öffnen? Falls nicht, hilft oft die IP-Adresse des Pi statt des Namens, zum Beispiel `http://192.168.178.50`. Du findest sie in der Geräteliste deines Routers.
+
 ## Eigenen Gemini-Schlüssel einrichten
 
 Den Schlüssel brauchst du nur für den Tab „KI“. Alles andere geht ohne.
