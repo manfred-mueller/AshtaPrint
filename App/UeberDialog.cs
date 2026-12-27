@@ -18,18 +18,22 @@ internal sealed class UeberDialog : Form
         using var bild = Image.FromStream(quelle);
         var logo = new PictureBox { Image = new Bitmap(bild), SizeMode = PictureBoxSizeMode.Zoom, Size = new Size(130, 130), Margin = new Padding(0, 0, 16, 0) };
         var titel = new Label { Text = Program.Titel, Font = new Font(Font.FontFamily, 18, FontStyle.Bold), AutoSize = true, Margin = new Padding(0) };
-        Disposed += (_, _) => { logo.Image?.Dispose(); titel.Font.Dispose(); };
 
         var t = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Margin = new Padding(0) };
         t.Controls.Add(titel);
         // Hinter einem Pluszeichen steht nur die Kennung des Quellcode-Stands.
         t.Controls.Add(Absatz("Version " + Application.ProductVersion.Split('+')[0], 0));
-        t.Controls.Add(Absatz("© 2026 Manfred Mueller. Freie Software unter der GNU General Public License, Version 2. Ohne jede Gewährleistung.", 10));
+        t.Controls.Add(Absatz("© 2026 Manfred Mueller. Freie Software unter der GNU General Public License, Version 2.", 10));
         t.Controls.Add(Verweis("Webseite", "https://manfred-mueller.org/AshtaPrint/"));
         t.Controls.Add(Verweis("Quellcode auf GitHub", "https://github.com/manfred-mueller/AshtaPrint"));
         t.Controls.Add(Verweis("Lizenztext", "https://github.com/manfred-mueller/AshtaPrint/blob/main/LICENSE"));
         t.Controls.Add(Absatz("Kompatibel mit OctoPrint. AshtaPrint gehört nicht zum OctoPrint-Projekt und wird nicht von ihm unterstützt.", 10));
         t.Controls.Add(Verweis("OctoPrint is a registered trademark.", "https://octoprint.org"));
+        t.Controls.Add(Absatz("Falls dein Benchy sinkt, dein Filament streikt oder die Welt untergeht: AshtaPrint war's nicht. Deshalb gibt es auch keine Gewährleistung.", 12));
+        var ernst = Absatz("Im Ernst: AshtaPrint macht nur Vorschläge, die Entscheidung triffst du. Lass den Drucker nicht unbeaufsichtigt laufen. Es gilt die GPL 2, ohne Gewährleistung, soweit gesetzlich zulässig.", 0);
+        ernst.Font = new Font(Font, FontStyle.Italic);
+        t.Controls.Add(ernst);
+        Disposed += (_, _) => { logo.Image?.Dispose(); titel.Font.Dispose(); ernst.Font.Dispose(); };
         var ok = new Button { Text = "OK", AutoSize = true, DialogResult = DialogResult.OK, Anchor = AnchorStyles.Right, Margin = new Padding(0, 14, 0, 0) };
         t.Controls.Add(ok);
 

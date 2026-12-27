@@ -36,5 +36,13 @@ Programm und Setup nur lokal bauen: `.\publish-local.ps1`, ohne Signatur mit `-N
 
 Release: `.\publish-release.ps1` testet, baut das Setup und legt auf GitHub einen Entwurf an. Mit `-Public` ist das Release sofort öffentlich. Vorher die Version in `App/App.csproj` erhöhen und in `CHANGELOG.md` eintragen.
 
+## Haftung
+
+Falls dein Benchy sinkt, dein Filament streikt oder die Welt untergeht: AshtaPrint war's nicht. Deshalb gibt es auch keine Gewährleistung.
+
+*Im Ernst: AshtaPrint macht nur Vorschläge, die Entscheidung triffst du. Lass den Drucker nicht unbeaufsichtigt laufen. Es gilt die [GPL 2](LICENSE), ohne Gewährleistung, soweit gesetzlich zulässig.*
+
+## Marken
+
 AshtaPrint is compatible with OctoPrint. [OctoPrint is a registered trademark.](https://octoprint.org)
 Dieses Programm gehört nicht zum OctoPrint-Projekt und wird nicht von ihm unterstützt.
