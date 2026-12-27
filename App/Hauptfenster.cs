@@ -34,6 +34,7 @@ internal sealed class Hauptfenster : Form
     public Hauptfenster()
     {
         Text = Program.Titel;
+        using (var symbol = typeof(Hauptfenster).Assembly.GetManifestResourceStream("AshtaPrint.ico")!) Icon = new Icon(symbol);
         Font = new Font("Segoe UI", 10);
         ClientSize = new Size(1100, 750);
         MinimumSize = new Size(700, 500);

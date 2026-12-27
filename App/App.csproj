@@ -10,7 +10,8 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <RootNamespace>AshtaPrint</RootNamespace>
     <AssemblyName>AshtaPrint</AssemblyName>
-    <Version>0.4.0</Version>
+    <Version>0.5.0</Version>
+    <ApplicationIcon>AshtaPrint.ico</ApplicationIcon>
     <WebView2LoaderPreference>Static</WebView2LoaderPreference>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
@@ -20,6 +21,7 @@
     <MSBuildWarningsAsMessages>MSB3277</MSBuildWarningsAsMessages>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="AshtaPrint.ico" LogicalName="AshtaPrint.ico" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.12" />
     <ProjectReference Include="../Kern/Kern.csproj" />

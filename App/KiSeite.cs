@@ -129,7 +129,7 @@ internal sealed class KiSeite : TabPage
         var neu = new List<Wahl> { new("Nicht angegeben, ohne Einstellungen senden") };
         if (k.Datei is not null) neu.Add(new($"Aus dem Tab „Assistent“: {Kurz(k.Dateiname)}", Assistent: true));
         neu.AddRange(_piDateien.Take(50).Select(d => new Wahl(
-            $"{Kurz(d.Name)}  ({(d.Gedruckt is { } g ? $"{(d.Erfolg ? "gedruckt" : "abgebrochen")} {g.LocalDateTime:dd.MM. HH:mm}" : "noch nicht gedruckt")})", d)));
+            $"{Kurz(d.Name)}  ({(d.Gedruckt is { } g ? $"{(d.Erfolg ? "gedruckt" : "abgebrochen")} {g.LocalDateTime:dd.MM. HH:mm}" : (d.Hochgeladen is { } h ? $"hochgeladen {h.LocalDateTime:dd.MM. HH:mm}, " : "") + "kein Druck verzeichnet")})", d)));
         if (neu.SequenceEqual(_druck.Items.Cast<Wahl>())) return;
 
         var alt = _druck.SelectedItem as Wahl;

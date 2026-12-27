@@ -1,6 +1,8 @@
+<p align="center"><img src="Bilder/logo.svg" width="260" alt="AshtaPrint: Kalmar mit acht Armen, zwei Fangarme halten einen Funken"></p>
+
 # AshtaPrint
 
-Windows-Programm, das OctoPrint anzeigt und G-Code vor dem Druck mit festen Regeln prüft.
+Windows-Programm, kompatibel mit OctoPrint: Es zeigt den Drucker an und prüft G-Code vor dem Druck mit festen Regeln.
 Es liest nur mit und kann am Drucker nichts auslösen.
 
 Im Tab „KI“ beurteilt Google Gemini auf Wunsch das Foto eines Testdrucks und schlägt genau eine Änderung vor.
@@ -11,8 +13,9 @@ Fotos kannst du hineinziehen, auch direkt von einem per USB angeschlossenen Hand
 - `App`: Fenster (WinForms, WebView2)
 - `Tests`: `dotnet test Tests`
 
-„Ashta“ ist Sanskrit für „acht“.
+„Ashta“ ist Sanskrit für „acht“. Das Logo ist ein Kalmar: acht Arme für den Namen, und zwei Fangarme für die KI, die genau einen Vorschlag reicht.
 
 Bauen: `dotnet publish App -c Release -o ausgabe`
 
-Kompatibel mit OctoPrint. OctoPrint ist eine eingetragene Marke. Dieses Programm gehört nicht zum OctoPrint-Projekt.
+AshtaPrint is compatible with OctoPrint. [OctoPrint is a registered trademark.](https://octoprint.org)
+Dieses Programm gehört nicht zum OctoPrint-Projekt und wird nicht von ihm unterstützt.
