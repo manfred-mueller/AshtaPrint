@@ -1,9 +1,13 @@
 # AshtaPrint
 
 Windows-Programm, das OctoPrint anzeigt und G-Code vor dem Druck mit festen Regeln prüft.
-Es liest nur mit und kann am Drucker nichts auslösen. Eine KI ist noch nicht eingebaut.
+Es liest nur mit und kann am Drucker nichts auslösen.
 
-- `Kern`: OctoPrint-Zugriff, G-Code-Auswertung, Regeln (ohne Oberfläche)
+Im Tab „KI“ beurteilt Google Gemini auf Wunsch das Foto eines Testdrucks und schlägt genau eine Änderung vor.
+Dafür brauchst du einen eigenen Schlüssel aus Google AI Studio. Gesendet wird erst auf Klick und nur, was die Vorschau zeigt.
+Fotos werden vorher verkleinert und von Metadaten wie dem Aufnahmeort befreit.
+
+- `Kern`: OctoPrint- und KI-Zugriff, G-Code-Auswertung, Regeln (ohne Oberfläche)
 - `App`: Fenster (WinForms, WebView2)
 - `Tests`: `dotnet test Tests`
 

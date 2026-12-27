@@ -14,6 +14,8 @@ internal sealed class Einstellungen
     public string Adresse { get; set; } = "http://octopi.local";
     /// <summary>Mit DPAPI verschlüsselt (Verfahren wie ProxyCredentialProtector in Wrok).</summary>
     public string SchluesselGeschuetzt { get; set; } = "";
+    public string KiSchluesselGeschuetzt { get; set; } = "";
+    public string KiModell { get; set; } = GeminiAnbieter.StandardModell;
     public string LetztesFilament { get; set; } = "PETG";
     public List<Filament> Filamente { get; set; } = Filament.Vorgaben();
     public Drucker Drucker { get; set; } = Drucker.Ender3Pro;
@@ -22,7 +24,8 @@ internal sealed class Einstellungen
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AshtaPrint");
     private static string Datei => Path.Combine(Ordner, "einstellungen.json");
     private static readonly JsonSerializerOptions Format = new() { WriteIndented = true };
-    private static readonly byte[] Kennung = Encoding.UTF8.GetBytes("AshtaPrint.OctoPrint.v1");
+    private static readonly byte[] KennungOctoPrint = Encoding.UTF8.GetBytes("AshtaPrint.OctoPrint.v1");
+    private static readonly byte[] KennungKi = Encoding.UTF8.GetBytes("AshtaPrint.Ki.v1");
 
     /// <summary>Wirft bei einer beschädigten Datei, statt sie stillschweigend zu ersetzen.</summary>
     public static Einstellungen Laden()
@@ -41,17 +44,23 @@ internal sealed class Einstellungen
         File.Move(neu, Datei, overwrite: true);
     }
 
-    public void SetzeSchluessel(string klartext) => SchluesselGeschuetzt = Convert.ToBase64String(
-        ProtectedData.Protect(Encoding.UTF8.GetBytes(klartext), Kennung, DataProtectionScope.CurrentUser));
+    public void SetzeSchluessel(string klartext) => SchluesselGeschuetzt = Schuetzen(klartext, KennungOctoPrint);
+    public void SetzeKiSchluessel(string klartext) => KiSchluesselGeschuetzt = Schuetzen(klartext, KennungKi);
 
     /// <summary>Null, wenn kein Schlüssel da ist oder er zu einem anderen Windows-Konto gehört.</summary>
-    public string? Schluessel()
+    public string? Schluessel() => Oeffnen(SchluesselGeschuetzt, KennungOctoPrint);
+    public string? KiSchluessel() => Oeffnen(KiSchluesselGeschuetzt, KennungKi);
+
+    private static string Schuetzen(string klartext, byte[] kennung) => Convert.ToBase64String(
+        ProtectedData.Protect(Encoding.UTF8.GetBytes(klartext), kennung, DataProtectionScope.CurrentUser));
+
+    private static string? Oeffnen(string geschuetzt, byte[] kennung)
     {
-        if (SchluesselGeschuetzt.Length == 0) return null;
+        if (geschuetzt.Length == 0) return null;
         try
         {
             return Encoding.UTF8.GetString(ProtectedData.Unprotect(
-                Convert.FromBase64String(SchluesselGeschuetzt), Kennung, DataProtectionScope.CurrentUser));
+                Convert.FromBase64String(geschuetzt), kennung, DataProtectionScope.CurrentUser));
         }
         catch (Exception ex) when (ex is CryptographicException or FormatException) { return null; }
     }

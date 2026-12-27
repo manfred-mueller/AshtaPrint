@@ -22,6 +22,7 @@ internal sealed class Hauptfenster : Form
     private readonly System.Windows.Forms.Timer _takt = new() { Interval = 5000 };
     private readonly CancellationTokenSource _ende = new();
 
+    private readonly KiSeite _ki;
     private Einstellungen _e = new();
     private bool _speichernErlaubt = true;
     private OctoPrintClient? _client;
@@ -46,6 +47,8 @@ internal sealed class Hauptfenster : Form
         tabHilfe.Controls.Add(BaueAssistent());
         tabs.TabPages.Add(tabWeb);
         tabs.TabPages.Add(tabHilfe);
+        _ki = new KiSeite(() => new DruckKontext(_filament.SelectedItem as Filament ?? _e.Filamente[0], _e.Drucker, _info, _infoName), () => _e, Speichern, _ende.Token);
+        tabs.TabPages.Add(_ki);
         Controls.Add(tabs);
 
         tabHilfe.DragEnter += (_, a) => a.Effect = Gezogen(a) is null ? DragDropEffects.None : DragDropEffects.Copy;
@@ -57,7 +60,7 @@ internal sealed class Hauptfenster : Form
             if (d.ShowDialog(this) == DialogResult.OK) await PruefePcAsync(d.FileName);
         };
         _vomPi.Click += async (_, _) => await PruefePiAsync();
-        _filament.SelectedIndexChanged += (_, _) => { if (_info is not null) ZeigeBefunde(); };
+        _filament.SelectedIndexChanged += (_, _) => { if (_info is not null) ZeigeBefunde(); _ki.Aktualisieren(); };
         _befunde.SelectedIndexChanged += (_, _) =>
             _erklaerung.Text = _befunde.SelectedItems.Count > 0 ? ((Befund)_befunde.SelectedItems[0].Tag!).Erklaerung : "";
         _takt.Tick += async (_, _) => await StatusAsync();
@@ -179,7 +182,7 @@ internal sealed class Hauptfenster : Form
             if (IsDisposed || c != _client) return;
             _letzter = s;
             static string Grad(double? ist, double? soll) => ist is null ? "–" : $"{ist:0} / {soll ?? 0:0} °C";
-            var text = $"{s.Zustand}   |   Düse {Grad(s.Duese, s.DueseSoll)}   |   Bett {Grad(s.Bett, s.BettSoll)}";
+            var text = $"{s.ZustandDeutsch}   |   Düse {Grad(s.Duese, s.DueseSoll)}   |   Bett {Grad(s.Bett, s.BettSoll)}";
             if (s.Datei is not null) text += $"   |   {s.Datei}";
             if (s.Prozent is > 0 and < 100) text += $"   |   {s.Prozent:0} %, Rest {Regeln.Zeit(s.Rest)}";
             if (!string.IsNullOrEmpty(s.Fehler)) text += $"\nFehler: {s.Fehler}";
@@ -218,6 +221,7 @@ internal sealed class Hauptfenster : Form
             _info = info;
             _infoName = name;
             ZeigeBefunde();
+            _ki.Aktualisieren();
         }
         catch (OperationCanceledException) when (_ende.IsCancellationRequested) { }
         catch (Exception ex) { Fehler("Die Datei ließ sich nicht prüfen.", ex); }

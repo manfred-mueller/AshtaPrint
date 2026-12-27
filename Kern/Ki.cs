@@ -1,0 +1,90 @@
+using System.Globalization;
+using System.Text;
+
+namespace AshtaPrint.Kern;
+
+/// <summary>Eine Frage an die KI. Text und Bild sind genau das, was die Oberfläche vorher anzeigt.</summary>
+public sealed record KiFrage(string Text, byte[]? BildJpeg);
+
+/// <summary>Antwort in fester Form: ein Vorschlag, dazu getrennt nach Sicherheit, was zu sehen ist.</summary>
+public sealed record KiAntwort(
+    string Vorschlag, string Begruendung, string Einstellung, double? NeuerWert,
+    IReadOnlyList<string> Sicher, IReadOnlyList<string> Vielleicht, IReadOnlyList<string> NichtErkennbar);
+
+/// <summary>Alle KI-Zugriffe laufen hierüber. Ein anderer Anbieter ist eine weitere Klasse.</summary>
+public interface IKiAnbieter
+{
+    string Name { get; }
+    Task<KiAntwort> FragenAsync(KiFrage frage, CancellationToken ct = default);
+}
+
+/// <summary>Fehler, dessen Text sich direkt anzeigen lässt.</summary>
+public sealed class KiFehler(string text, Exception? innen = null) : Exception(text, innen);
+
+public static class KiTexte
+{
+    public const string Duese = "Düsentemperatur", Bett = "Betttemperatur", Luefter = "Lüfter", Keine = "Keine";
+
+    public static readonly string[] Einstellungen =
+        [Duese, Bett, Luefter, "Druckgeschwindigkeit", "Rückzug", "Materialfluss", "Schichthöhe", "Erste Schicht", "Wandzahl", "Füllung", "Druckrichtung", "Bauteilform", "Anderes", Keine];
+
+    public const string Rolle =
+        "Du berätst einen Einsteiger beim 3D-Druck. Antworte auf Deutsch, kurz und in einfachen Worten. " +
+        "Beschreibt die Frage ein Problem, ist das die Hauptsache und wichtiger als Schönheitsfehler auf dem Foto. " +
+        "Ist etwas gebrochen oder haften Schichten schlecht, geht es um Festigkeit: Denke an Form und Dicke des Bauteils, Druckrichtung, Wandzahl, Füllung und Schichthaftung, " +
+        "und schlage dann keine kühlere Düse und keinen stärkeren Lüfter vor. " +
+        "Sieht ein Teil beschädigt oder unvollständig aus, sag das, auch wenn du nicht sicher bist. " +
+        "Schlage genau eine Änderung vor, die als Erstes sinnvoll ist, mit konkretem Wert, wenn es einen gibt. " +
+        "Ist nichts zu verbessern, sag das und wähle als Einstellung \"Keine\". " +
+        "Trenne streng zwischen sicher Erkennbarem und Vermutungen. Rate nicht. " +
+        "Nenne je Liste höchstens drei Punkte mit je höchstens 20 Wörtern, die Begründung in höchstens zwei Sätzen.";
+
+    public const string FrageStandard = "Welche Druckfehler siehst du, und was sollte ich als Erstes ändern?";
+
+    /// <summary>Baut den Text der Anfrage. Dateinamen bleiben bewusst draußen.</summary>
+    public static string Baue(string frage, Filament f, Drucker d, GcodeInfo? g)
+    {
+        var t = new StringBuilder();
+        t.AppendLine(frage.Trim().Length > 0 ? frage.Trim() : FrageStandard);
+        t.AppendLine();
+        t.AppendLine($"Drucker: {d.Name}. Material: {f.Name}, vorgesehen {f.DueseVon:0} bis {f.DueseBis:0} °C Düse und {f.BettVon:0} bis {f.BettBis:0} °C Bett.");
+        if (g is null) { t.Append("Die Einstellungen dieses Drucks sind nicht bekannt."); return t.ToString(); }
+
+        var de = CultureInfo.GetCultureInfo("de-DE");
+        t.AppendLine("Einstellungen dieses Drucks:");
+        void Zeile(string name, double? wert, string einheit)
+        { if (wert is { } w) t.AppendLine($"- {name}: {w.ToString("0.##", de)} {einheit}"); }
+        Zeile("Düse", g.DueseDruck, "°C");
+        Zeile("Düse, erste Schicht", g.DueseErsteSchicht, "°C");
+        Zeile("Bett", g.Bett, "°C");
+        Zeile("Schichthöhe", g.Schichthoehe, "mm");
+        Zeile("Lüfter meist", g.LuefterProzent, "%");
+        foreach (var (name, wert) in g.ProfilAenderungen.Where(p => p.Key.All(c => char.IsAsciiLetterOrDigit(c) || c == '_') && p.Value.Length <= 30).Take(20))
+            t.AppendLine($"- Cura {name}: {wert}");
+        return t.ToString().TrimEnd();
+    }
+
+    /// <summary>Beschreibt der Benutzer einen Bruch oder schlechte Schichthaftung?</summary>
+    public static bool GehtUmFestigkeit(string frage) =>
+        new[] { "gebrochen", "bricht", "bruch", "brüchig", "brach", "abgebrochen", "gerissen", "reißt", "löst sich in schichten", "schichthaftung" }
+            .Any(w => frage.Contains(w, StringComparison.CurrentCultureIgnoreCase));
+
+    /// <summary>Prüft den Vorschlag mit festen Regeln. Null heißt: nichts zu beanstanden.</summary>
+    /// <param name="frage">Nur der vom Benutzer geschriebene Teil.</param>
+    /// <param name="g">Einstellungen des Drucks, falls bekannt und mitgeschickt.</param>
+    public static string? Warnung(KiAntwort a, Filament f, Drucker d, string frage = "", GcodeInfo? g = null)
+    {
+        if (GehtUmFestigkeit(frage) && a.Einstellung == Duese && (g?.DueseDruck is null || a.NeuerWert is null || a.NeuerWert < g.DueseDruck))
+            return "Vorsicht: Du hast einen Bruch beschrieben. Eine kühlere Düse lässt die Schichten meist schlechter haften und kann das Teil schwächer machen.";
+        if (a.NeuerWert is not { } w) return null;
+        if (a.Einstellung == Duese && w > d.DueseGrenze)
+            return $"Vorsicht: {w:0} °C liegt über der eingetragenen Grenze von {d.DueseGrenze:0} °C für deinen Drucker.";
+        if (a.Einstellung == Duese && (w < f.DueseVon || w > f.DueseBis))
+            return $"Vorsicht: {w:0} °C liegt außerhalb des Bereichs für {f.Name} ({f.DueseVon:0} bis {f.DueseBis:0} °C).";
+        if (a.Einstellung == Bett && (w < f.BettVon || w > f.BettBis))
+            return $"Vorsicht: {w:0} °C liegt außerhalb des Bettbereichs für {f.Name} ({f.BettVon:0} bis {f.BettBis:0} °C).";
+        if (a.Einstellung == Luefter && (w < 0 || w > f.LuefterMaxProzent))
+            return $"Vorsicht: {w:0} % liegt außerhalb des Lüfterbereichs für {f.Name} (höchstens {f.LuefterMaxProzent:0} %).";
+        return null;
+    }
+}

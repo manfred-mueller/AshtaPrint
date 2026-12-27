@@ -6,7 +6,25 @@ using System.Text.Json;
 namespace AshtaPrint.Kern;
 
 public sealed record DruckStatus(string Zustand, double? Duese, double? DueseSoll, double? Bett, double? BettSoll,
-    string? Datei, string? DateiOrt, string? DateiPfad, double? Prozent, TimeSpan? Rest, string? Fehler);
+    string? Datei, string? DateiOrt, string? DateiPfad, double? Prozent, TimeSpan? Rest, string? Fehler)
+{
+    /// <summary>Zustand auf Deutsch. Unbekannte Texte bleiben, wie OctoPrint sie liefert.</summary>
+    public string ZustandDeutsch => Zustand switch
+    {
+        "Operational" => "Bereit",
+        "Printing" => "Druckt",
+        "Printing from SD" => "Druckt von SD-Karte",
+        "Starting" or "Starting print from SD" => "Startet",
+        "Pausing" => "Hält an",
+        "Paused" => "Pausiert",
+        "Resuming" => "Setzt fort",
+        "Finishing" => "Schließt ab",
+        "Cancelling" => "Bricht ab",
+        "Offline" => "Drucker nicht verbunden",
+        _ when Zustand.StartsWith("Offline after error") => "Nach Fehler getrennt",
+        _ => Zustand,
+    };
+}
 
 /// <summary>Antwort auf eine Verbindungsanfrage: Diese Seite öffnet der Benutzer und bestätigt dort.</summary>
 public sealed record Anfrage(string Token, string? BestaetigungsSeite);
