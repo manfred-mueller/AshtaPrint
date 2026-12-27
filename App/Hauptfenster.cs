@@ -1,0 +1,263 @@
+using System.Diagnostics;
+using System.Text.Json;
+using AshtaPrint.Kern;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace AshtaPrint;
+
+internal sealed class Hauptfenster : Form
+{
+    private readonly WebView2 _web = new() { Dock = DockStyle.Fill };
+    private readonly Label _webHinweis = new() { Dock = DockStyle.Fill, Visible = false, TextAlign = ContentAlignment.MiddleCenter };
+    private readonly TextBox _adresse = new() { Width = 240 };
+    private readonly Button _verbinden = new() { Text = "Verbinden", AutoSize = true };
+    private readonly Label _status = new() { AutoSize = true, Margin = new Padding(3, 8, 3, 8) };
+    private readonly ComboBox _filament = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
+    private readonly Button _vomPc = new() { Text = "Datei vom PC prüfen …", AutoSize = true };
+    private readonly Button _vomPi = new() { Text = "Gewählte Datei in OctoPrint prüfen", AutoSize = true, Enabled = false };
+    private readonly Label _dateiKopf = new() { AutoSize = true, Margin = new Padding(3, 8, 3, 8), Text = "Noch keine Datei geprüft. Du kannst eine G-Code-Datei auch hierher ziehen." };
+    private readonly ListView _befunde = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.Nonclickable, MultiSelect = false };
+    private readonly TextBox _erklaerung = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical };
+    private readonly System.Windows.Forms.Timer _takt = new() { Interval = 5000 };
+    private readonly CancellationTokenSource _ende = new();
+
+    private Einstellungen _e = new();
+    private bool _speichernErlaubt = true;
+    private OctoPrintClient? _client;
+    private DruckStatus? _letzter;
+    private GcodeInfo? _info;
+    private string _infoName = "";
+    private bool _fragtGerade;
+
+    public Hauptfenster()
+    {
+        Text = Program.Titel;
+        Font = new Font("Segoe UI", 10);
+        ClientSize = new Size(1100, 750);
+        MinimumSize = new Size(700, 500);
+        StartPosition = FormStartPosition.CenterScreen;
+
+        var tabs = new TabControl { Dock = DockStyle.Fill };
+        var tabWeb = new TabPage("OctoPrint");
+        tabWeb.Controls.Add(_web);
+        tabWeb.Controls.Add(_webHinweis);
+        var tabHilfe = new TabPage("Assistent") { Padding = new Padding(8), AllowDrop = true };
+        tabHilfe.Controls.Add(BaueAssistent());
+        tabs.TabPages.Add(tabWeb);
+        tabs.TabPages.Add(tabHilfe);
+        Controls.Add(tabs);
+
+        tabHilfe.DragEnter += (_, a) => a.Effect = Gezogen(a) is null ? DragDropEffects.None : DragDropEffects.Copy;
+        tabHilfe.DragDrop += async (_, a) => { if (Gezogen(a) is { } p) await PruefePcAsync(p); };
+        _verbinden.Click += async (_, _) => await VerbindenAsync();
+        _vomPc.Click += async (_, _) =>
+        {
+            using var d = new OpenFileDialog { Filter = "G-Code|*.gcode;*.gco;*.g|Alle Dateien|*.*" };
+            if (d.ShowDialog(this) == DialogResult.OK) await PruefePcAsync(d.FileName);
+        };
+        _vomPi.Click += async (_, _) => await PruefePiAsync();
+        _filament.SelectedIndexChanged += (_, _) => { if (_info is not null) ZeigeBefunde(); };
+        _befunde.SelectedIndexChanged += (_, _) =>
+            _erklaerung.Text = _befunde.SelectedItems.Count > 0 ? ((Befund)_befunde.SelectedItems[0].Tag!).Erklaerung : "";
+        _takt.Tick += async (_, _) => await StatusAsync();
+        Load += async (_, _) => await StartAsync();
+        FormClosing += (_, _) => Beenden();
+    }
+
+    private Control BaueAssistent()
+    {
+        static FlowLayoutPanel Zeile(params Control[] c)
+        {
+            var z = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
+            foreach (var x in c) { x.Anchor = AnchorStyles.Left; z.Controls.Add(x); }
+            return z;
+        }
+        static Label Text(string t) => new() { Text = t, AutoSize = true };
+
+        _befunde.Columns.Add("Ergebnis", 110);
+        _befunde.Columns.Add("Prüfung", 700);
+        var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 6 };
+        for (int i = 0; i < 4; i++) t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        t.RowStyles.Add(new RowStyle(SizeType.Absolute, 90));
+        t.Controls.Add(Zeile(Text("OctoPrint-Adresse:"), _adresse, _verbinden), 0, 0);
+        t.Controls.Add(_status, 0, 1);
+        t.Controls.Add(Zeile(Text("Filament:"), _filament, _vomPc, _vomPi), 0, 2);
+        t.Controls.Add(_dateiKopf, 0, 3);
+        t.Controls.Add(_befunde, 0, 4);
+        t.Controls.Add(_erklaerung, 0, 5);
+        return t;
+    }
+
+    private async Task StartAsync()
+    {
+        try { _e = Einstellungen.Laden(); }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            _speichernErlaubt = false;
+            Fehler("Die Einstellungen ließen sich nicht lesen. Es gelten die Vorgaben, und die Datei bleibt unverändert.", ex);
+        }
+        _adresse.Text = _e.Adresse;
+        foreach (var f in _e.Filamente) _filament.Items.Add(f);
+        _filament.SelectedIndex = Math.Max(0, _e.Filamente.FindIndex(f => f.Name == _e.LetztesFilament));
+
+        if (_e.Schluessel() is { } s) await NutzeAsync(_e.Adresse, s);
+        else _status.Text = "Nicht verbunden. „Verbinden“ öffnet eine Bestätigung im Browser.";
+        await WebAsync(_e.Adresse);
+    }
+
+    private async Task WebAsync(string adresse)
+    {
+        try
+        {
+            if (_web.CoreWebView2 is null)
+                await _web.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateAsync(
+                    userDataFolder: Path.Combine(Einstellungen.Ordner, "WebView2")));
+            _web.CoreWebView2!.Navigate(OctoPrintClient.BasisAdresse(adresse).ToString());
+        }
+        catch (Exception ex) when (!IsDisposed)
+        {
+            _web.Visible = false;
+            _webHinweis.Visible = true;
+            _webHinweis.Text = "Die OctoPrint-Ansicht ließ sich nicht starten. Der Tab „Assistent“ geht trotzdem.\n\n" + ex.Message;
+        }
+        catch { /* Fenster wurde während des Starts geschlossen */ }
+    }
+
+    private async Task VerbindenAsync()
+    {
+        _verbinden.Enabled = false;
+        try
+        {
+            var adresse = _adresse.Text.Trim();
+            using var c = new OctoPrintClient(adresse);
+            _status.Text = "Frage bei OctoPrint an …";
+            if (!await c.KannAnfragenAsync(_ende.Token))
+                throw new InvalidOperationException("Unter dieser Adresse antwortet kein OctoPrint mit Anwendungsschlüsseln.");
+            var a = await c.SchluesselAnfragenAsync(_ende.Token);
+            _status.Text = "Bitte in OctoPrint bestätigen, am besten als Benutzer, der nur lesen darf.";
+            if (a.BestaetigungsSeite is { } seite)
+                Process.Start(new ProcessStartInfo(seite) { UseShellExecute = true });
+            else
+                _status.Text += " Die Anfrage erscheint in der OctoPrint-Oberfläche.";
+            var schluessel = await c.AufSchluesselWartenAsync(a, _ende.Token);
+            if (schluessel is null) { _status.Text = "Nicht verbunden. Die Anfrage wurde abgelehnt oder ist abgelaufen."; return; }
+
+            _e.Adresse = adresse;
+            _e.SetzeSchluessel(schluessel);
+            Speichern();
+            await NutzeAsync(adresse, schluessel);
+            await WebAsync(adresse);
+        }
+        catch (OperationCanceledException) when (_ende.IsCancellationRequested) { }
+        catch (Exception ex) { _status.Text = "Verbindung fehlgeschlagen: " + ex.Message; }
+        finally { if (!IsDisposed) _verbinden.Enabled = true; }
+    }
+
+    private async Task NutzeAsync(string adresse, string schluessel)
+    {
+        _takt.Stop();
+        try
+        {
+            var neu = new OctoPrintClient(adresse, schluessel);
+            _client?.Dispose();
+            _client = neu;
+        }
+        catch (ArgumentException ex) { _status.Text = ex.Message; return; }
+        _takt.Start();
+        await StatusAsync();
+    }
+
+    private async Task StatusAsync()
+    {
+        if (_client is not { } c || _fragtGerade) return;
+        _fragtGerade = true;
+        try
+        {
+            var s = await c.StatusAsync(_ende.Token);
+            if (IsDisposed || c != _client) return;
+            _letzter = s;
+            static string Grad(double? ist, double? soll) => ist is null ? "–" : $"{ist:0} / {soll ?? 0:0} °C";
+            var text = $"{s.Zustand}   |   Düse {Grad(s.Duese, s.DueseSoll)}   |   Bett {Grad(s.Bett, s.BettSoll)}";
+            if (s.Datei is not null) text += $"   |   {s.Datei}";
+            if (s.Prozent is > 0 and < 100) text += $"   |   {s.Prozent:0} %, Rest {Regeln.Zeit(s.Rest)}";
+            if (!string.IsNullOrEmpty(s.Fehler)) text += $"\nFehler: {s.Fehler}";
+            _status.Text = text;
+            _vomPi.Enabled = s.DateiPfad is not null && s.DateiOrt == "local";
+        }
+        catch (Exception ex)
+        {
+            if (IsDisposed || c != _client) return;
+            _letzter = null;
+            _vomPi.Enabled = false;
+            _status.Text = "OctoPrint antwortet nicht wie erwartet: " + ex.Message;
+        }
+        finally { _fragtGerade = false; }
+    }
+
+    private Task PruefePcAsync(string pfad) => PruefeAsync(Path.GetFileName(pfad), async ct =>
+    {
+        await using var s = File.OpenRead(pfad);
+        return await GcodeInfo.LesenAsync(s, ct);
+    });
+
+    private Task PruefePiAsync() => _client is { } c && _letzter is { DateiOrt: { } ort, DateiPfad: { } pfad } s
+        ? PruefeAsync(s.Datei ?? pfad, ct => c.DateiLesenAsync(ort, pfad, ct))
+        : Task.CompletedTask;
+
+    private async Task PruefeAsync(string name, Func<CancellationToken, Task<GcodeInfo>> lesen)
+    {
+        _vomPc.Enabled = false;
+        UseWaitCursor = true;
+        try
+        {
+            // Im Hintergrund, damit das Fenster bei großen Dateien bedienbar bleibt.
+            var info = await Task.Run(() => lesen(_ende.Token));
+            if (IsDisposed) return;
+            _info = info;
+            _infoName = name;
+            ZeigeBefunde();
+        }
+        catch (OperationCanceledException) when (_ende.IsCancellationRequested) { }
+        catch (Exception ex) { Fehler("Die Datei ließ sich nicht prüfen.", ex); }
+        finally { if (!IsDisposed) { _vomPc.Enabled = true; UseWaitCursor = false; } }
+    }
+
+    private void ZeigeBefunde()
+    {
+        if (_info is not { } g || _filament.SelectedItem is not Filament f) return;
+        _dateiKopf.Text = $"{_infoName}: {Regeln.Zeit(g.Druckzeit)}, {g.FilamentMeter?.ToString("0.0") ?? "?"} m Filament, " +
+                          $"Schichthöhe {g.Schichthoehe?.ToString("0.##") ?? "?"} mm, {g.Schichten?.ToString() ?? "?"} Schichten";
+        _befunde.BeginUpdate();
+        _befunde.Items.Clear();
+        foreach (var b in Regeln.Pruefen(g, f, _e.Drucker))
+            _befunde.Items.Add(new ListViewItem([b.Stufe switch { Stufe.Ok => "✓ OK", Stufe.Hinweis => "ℹ Hinweis", _ => "⚠ Warnung" }, b.Titel]) { Tag = b });
+        _befunde.EndUpdate();
+        if (_befunde.Items.Count > 0) _befunde.Items[0].Selected = true;
+    }
+
+    private static string? Gezogen(DragEventArgs a)
+    {
+        if (a.Data?.GetData(DataFormats.FileDrop) is not string[] { Length: 1 } pfade) return null;
+        return Path.GetExtension(pfade[0]).ToLowerInvariant() is ".gcode" or ".gco" or ".g" ? pfade[0] : null;
+    }
+
+    private void Speichern()
+    {
+        if (!_speichernErlaubt) return;
+        try { _e.Speichern(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Fehler("Die Einstellungen ließen sich nicht speichern.", ex); }
+    }
+
+    private void Beenden()
+    {
+        _takt.Stop();
+        _ende.Cancel();
+        if (_filament.SelectedItem is Filament f && f.Name != _e.LetztesFilament) { _e.LetztesFilament = f.Name; Speichern(); }
+        _client?.Dispose();
+    }
+
+    private void Fehler(string text, Exception ex) =>
+        MessageBox.Show(this, text + "\n\n" + ex.Message, Program.Titel, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+}

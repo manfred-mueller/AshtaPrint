@@ -1,0 +1,145 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+
+namespace AshtaPrint.Kern;
+
+public sealed record DruckStatus(string Zustand, double? Duese, double? DueseSoll, double? Bett, double? BettSoll,
+    string? Datei, string? DateiOrt, string? DateiPfad, double? Prozent, TimeSpan? Rest, string? Fehler);
+
+/// <summary>Antwort auf eine Verbindungsanfrage: Diese Seite öffnet der Benutzer und bestätigt dort.</summary>
+public sealed record Anfrage(string Token, string? BestaetigungsSeite);
+
+/// <summary>
+/// Liest Daten aus OctoPrint. Bewusst gibt es hier keine Methode, die druckt, heizt oder
+/// verfährt. Der einzige POST ist die Anfrage nach einem Anwendungsschlüssel.
+/// </summary>
+public sealed class OctoPrintClient : IDisposable
+{
+    public const string AppName = "AshtaPrint";
+    private readonly HttpClient _http;
+    private readonly Uri _basis;
+
+    public OctoPrintClient(string adresse, string? schluessel = null, HttpMessageHandler? handler = null)
+    {
+        _basis = BasisAdresse(adresse);
+        _http = handler is null ? new HttpClient() : new HttpClient(handler);
+        _http.BaseAddress = _basis;
+        _http.Timeout = TimeSpan.FromSeconds(15);
+        if (!string.IsNullOrEmpty(schluessel))
+            _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", schluessel);
+    }
+
+    public static Uri BasisAdresse(string adresse)
+    {
+        adresse = adresse.Trim();
+        if (!adresse.Contains("://")) adresse = "http://" + adresse;
+        if (!Uri.TryCreate(adresse.TrimEnd('/') + "/", UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https"))
+            throw new ArgumentException("Die Adresse von OctoPrint ist ungültig.");
+        return u;
+    }
+
+    public async Task<bool> KannAnfragenAsync(CancellationToken ct = default)
+    {
+        using var r = await _http.GetAsync("plugin/appkeys/probe", ct);
+        return r.StatusCode == HttpStatusCode.NoContent;
+    }
+
+    public async Task<Anfrage> SchluesselAnfragenAsync(CancellationToken ct = default)
+    {
+        using var r = await _http.PostAsJsonAsync("plugin/appkeys/request", new { app = AppName }, ct);
+        r.EnsureSuccessStatusCode();
+        string? token = null, dialog = null;
+        var text = await r.Content.ReadAsStringAsync(ct);
+        if (text.TrimStart().StartsWith('{'))
+        {
+            using var doc = JsonDocument.Parse(text);
+            token = Text(doc.RootElement, "app_token");
+            dialog = Text(doc.RootElement, "auth_dialog");
+        }
+        token ??= r.Headers.Location?.OriginalString.TrimEnd('/').Split('/')[^1];
+        if (string.IsNullOrEmpty(token)) throw new InvalidOperationException("OctoPrint hat kein Anfrage-Token geliefert.");
+        // Nur Seiten desselben Servers öffnen.
+        if (dialog is not null)
+            dialog = Uri.TryCreate(_basis, dialog, out var u) && u.Host == _basis.Host && u.Scheme is "http" or "https" ? u.ToString() : null;
+        return new Anfrage(token, dialog);
+    }
+
+    /// <summary>Fragt jede Sekunde nach. Liefert den Schlüssel oder null bei Ablehnung bzw. Zeitablauf.</summary>
+    public async Task<string?> AufSchluesselWartenAsync(Anfrage a, CancellationToken ct = default)
+    {
+        while (true)
+        {
+            using var r = await _http.GetAsync("plugin/appkeys/request/" + Uri.EscapeDataString(a.Token), ct);
+            if (r.StatusCode == HttpStatusCode.OK)
+            {
+                using var doc = JsonDocument.Parse(await r.Content.ReadAsStringAsync(ct));
+                return Text(doc.RootElement, "api_key");
+            }
+            if (r.StatusCode == HttpStatusCode.NotFound) return null;
+            r.EnsureSuccessStatusCode();
+            await Task.Delay(1000, ct);
+        }
+    }
+
+    public async Task<DruckStatus> StatusAsync(CancellationToken ct = default)
+    {
+        using var job = await JsonAsync("api/job", ct) ?? throw new InvalidOperationException("OctoPrint liefert keinen Status.");
+        // 409: Der Drucker ist nicht verbunden. Das ist ein normaler Zustand, kein Fehler.
+        using var drucker = await JsonAsync("api/printer?exclude=storage,sd", ct);
+
+        var j = job.RootElement;
+        var datei = Kind(Kind(j, "job"), "file");
+        var fortschritt = Kind(j, "progress");
+        var temp = Kind(drucker?.RootElement, "temperature");
+        var duese = Kind(temp, "tool0");
+        var bett = Kind(temp, "bed");
+        return new DruckStatus(
+            Text(j, "state") ?? "Unbekannt",
+            Zahl(duese, "actual"), Zahl(duese, "target"), Zahl(bett, "actual"), Zahl(bett, "target"),
+            Text(datei, "display") ?? Text(datei, "name"), Text(datei, "origin"), Text(datei, "path"),
+            Zahl(fortschritt, "completion"),
+            Zahl(fortschritt, "printTimeLeft") is { } s ? TimeSpan.FromSeconds(s) : null,
+            Text(j, "error"));
+    }
+
+    /// <summary>Lädt eine G-Code-Datei vom Pi und wertet sie aus.</summary>
+    public async Task<GcodeInfo> DateiLesenAsync(string ort, string pfad, CancellationToken ct = default)
+    {
+        var teil = string.Join('/', pfad.Split('/').Select(Uri.EscapeDataString));
+        using var eintrag = await JsonAsync($"api/files/{Uri.EscapeDataString(ort)}/{teil}", ct);
+        var link = Text(Kind(eintrag?.RootElement, "refs"), "download")
+            ?? throw new InvalidOperationException("Diese Datei lässt sich nicht herunterladen. Bei Dateien auf der SD-Karte geht das nicht.");
+        // Den Schlüssel nur an den eigenen Server schicken, auch wenn der Link anders lautet.
+        var ziel = new Uri(_basis, new Uri(_basis, link).PathAndQuery);
+        using var r = await _http.GetAsync(ziel, HttpCompletionOption.ResponseHeadersRead, ct);
+        Pruefen(r);
+        await using var s = await r.Content.ReadAsStreamAsync(ct);
+        return await GcodeInfo.LesenAsync(s, ct);
+    }
+
+    private async Task<JsonDocument?> JsonAsync(string pfad, CancellationToken ct)
+    {
+        using var r = await _http.GetAsync(pfad, ct);
+        if (r.StatusCode == HttpStatusCode.Conflict) return null;
+        Pruefen(r);
+        return JsonDocument.Parse(await r.Content.ReadAsStringAsync(ct));
+    }
+
+    private static void Pruefen(HttpResponseMessage r)
+    {
+        if (r.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            throw new UnauthorizedAccessException("OctoPrint lehnt den Zugriff ab. Der Schlüssel ist ungültig oder dem Benutzer fehlt ein Recht.");
+        r.EnsureSuccessStatusCode();
+    }
+
+    private static JsonElement? Kind(JsonElement? e, string name) =>
+        e is { ValueKind: JsonValueKind.Object } o && o.TryGetProperty(name, out var v) ? v : null;
+    private static string? Text(JsonElement? e, string name) =>
+        Kind(e, name) is { ValueKind: JsonValueKind.String } v ? v.GetString() : null;
+    private static double? Zahl(JsonElement? e, string name) =>
+        Kind(e, name) is { ValueKind: JsonValueKind.Number } v ? v.GetDouble() : null;
+
+    public void Dispose() => _http.Dispose();
+}
