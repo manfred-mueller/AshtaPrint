@@ -70,6 +70,13 @@ public sealed class OctoPrintClient : IDisposable
     /// <summary>Nimmt der Rechner unter dieser Adresse überhaupt Verbindungen an? Sagt nichts darüber, ob OctoPrint schon bereit ist.</summary>
     public static async Task<bool> ErreichbarAsync(Uri adresse, TimeSpan hoechstens, CancellationToken ct = default)
     {
+        // Grenze von außen: Die Namenssuche des Systems lässt sich nicht zuverlässig abbrechen und kann viele Sekunden dauern.
+        try { return await Task.Run(() => VerbindungMoeglichAsync(adresse, hoechstens, ct), ct).WaitAsync(hoechstens, ct); }
+        catch (TimeoutException) { return false; }
+    }
+
+    private static async Task<bool> VerbindungMoeglichAsync(Uri adresse, TimeSpan hoechstens, CancellationToken ct)
+    {
         using var zeit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         zeit.CancelAfter(hoechstens);
         try

@@ -13,6 +13,7 @@ internal sealed class Hauptfenster : Form
     private readonly Startbild _startbild = new();
     private int _webSuche;
     private bool _navigiert;
+    private bool _webBereit;
     private ulong _webNavigation;
     private bool _seiteDa;
     private readonly TextBox _adresse = new() { Width = 240 };
@@ -144,9 +145,12 @@ internal sealed class Hauptfenster : Form
         FuelleDrucker();
         _filament.SelectedIndex = Math.Max(0, _e.Filamente.FindIndex(f => f.Name == _e.LetztesFilament));
 
-        if (_e.Schluessel() is { } s) await NutzeAsync(_e.Adresse, s);
+        // Beides zugleich: Die Statusabfrage wartet bis zu 15 Sekunden, so lange soll die Ansicht nicht stillstehen.
+        var status = Task.CompletedTask;
+        if (_e.Schluessel() is { } s) status = NutzeAsync(_e.Adresse, s);
         else _status.Text = "Nicht verbunden. „Verbinden“ öffnet eine Bestätigung im Browser.";
         await WebAsync(_e.Adresse);
+        await status;
     }
 
     private void FuelleDrucker()
@@ -183,23 +187,25 @@ internal sealed class Hauptfenster : Form
     private async Task WebAsync(string adresse)
     {
         int suche = ++_webSuche;
-        _seiteDa = false;
+        _seiteDa = _navigiert = false;
         _startbild.Zeige("Verbinde mit OctoPrint …");
         try
         {
+            _webBasis = OctoPrintClient.BasisAdresse(adresse);
+            // Die Suche wartet nicht auf den Start der Webansicht, der selbst einige Sekunden dauern kann.
+            _ = SucheAsync(suche);
             if (_web.CoreWebView2 is null)
             {
                 await _web.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateAsync(
                     userDataFolder: Path.Combine(Einstellungen.Ordner, "WebView2")));
                 NurOctoPrintAnzeigen(_web.CoreWebView2!);
+                _webBereit = true;
             }
-            _webBasis = OctoPrintClient.BasisAdresse(adresse);
-            if (suche != _webSuche) return;
-            WebErneut();
-            _ = SucheAsync(suche);
+            if (suche == _webSuche && !_navigiert) WebErneut();
         }
         catch (Exception ex) when (!IsDisposed)
         {
+            _webSuche++;   // beendet die Suche
             _startbild.Zeige("Die OctoPrint-Ansicht ließ sich nicht starten", "Der Tab „Assistent“ geht trotzdem.\n\n" + ex.Message);
         }
         catch { /* Fenster wurde während des Starts geschlossen */ }
@@ -269,6 +275,8 @@ internal sealed class Hauptfenster : Form
                 {
                     warWeg = true;
                     KeinKontakt();
+                    // Braucht nur die Namenssuche zu lange, kann der Browser trotzdem ans Ziel kommen.
+                    if (!_navigiert) WebErneut();
                 }
                 else if (warWeg || !_navigiert)
                 {
@@ -285,9 +293,9 @@ internal sealed class Hauptfenster : Form
 
     private void WebErneut()
     {
-        if (_webBasis is null || _web.CoreWebView2 is not { } web) return;
+        if (_webBasis is null || !_webBereit) return;
         _navigiert = true;
-        web.Navigate(_webBasis.ToString());
+        _web.CoreWebView2!.Navigate(_webBasis.ToString());
     }
 
     private void ImBrowserOeffnen(string adresse)
