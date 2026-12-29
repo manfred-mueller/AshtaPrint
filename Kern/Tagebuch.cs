@@ -91,7 +91,7 @@ public sealed class Tagebuch(string ordner)
         foreach (var e in passend)
         {
             t.Append($"\n- Ergebnis {e.Ergebnis.ToString().ToLowerInvariant()}");
-            if (e.Einstellungen.Count > 0) t.Append(": " + string.Join(", ", e.Einstellungen));
+            if (e.Einstellungen.Count > 0) t.Append(": " + string.Join(", ", e.Einstellungen.Select(CuraNamen.Lesbar)));
             var notiz = string.Join(' ', e.Notiz.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
             if (notiz.Length > 0) t.Append(". Notiz: " + (notiz.Length > 200 ? notiz[..200] + "…" : notiz));
         }

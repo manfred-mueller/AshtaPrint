@@ -16,7 +16,8 @@ internal sealed class TagebuchSeite : TabPage
     private readonly PictureBox _bild = new() { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom, BorderStyle = BorderStyle.FixedSingle };
     private readonly Button _foto = new() { Text = "Foto wählen …", AutoSize = true };
     private readonly Button _einfuegen = new() { Text = "Einfügen", AutoSize = true };
-    private readonly Button _kamera = new() { Text = "Kamerabild", AutoSize = true };
+    private readonly KameraWahl _kamera;
+    private string? _kameraFuer;
     private readonly Label _stand = new() { AutoSize = true };
     private readonly System.Windows.Forms.Timer _spaeter = new() { Interval = 800 };
 
@@ -24,9 +25,9 @@ internal sealed class TagebuchSeite : TabPage
     private readonly Tagebuch _buch;
     private readonly CancellationToken _ende;
     private Eintrag? _e;
-    private bool _fuellt, _holtKamera;
+    private bool _fuellt;
 
-    public TagebuchSeite(Func<DruckKontext> kontext, Tagebuch buch, CancellationToken ende) : base("Tagebuch")
+    public TagebuchSeite(Func<DruckKontext> kontext, Func<Einstellungen> einstellungen, Action speichern, Tagebuch buch, CancellationToken ende) : base("Tagebuch")
     {
         (_kontext, _buch, _ende) = (kontext, buch, ende);
         Padding = new Padding(8);
@@ -36,6 +37,7 @@ internal sealed class TagebuchSeite : TabPage
         _liste.Columns.Add("Material", 70);
         _liste.Columns.Add("Ergebnis", 90);
         _ergebnis.Items.AddRange(["Noch offen", "Gut", "Brauchbar", "Misslungen"]);
+        _kamera = new(kontext, einstellungen, speichern, ende);
         Controls.Add(Bauen());
 
         DragEnter += (_, a) => a.Effect = _e is null ? DragDropEffects.None : Ablage.Wirkung(a);
@@ -56,7 +58,10 @@ internal sealed class TagebuchSeite : TabPage
             if (Clipboard.GetDataObject() is { } d && Ablage.HatFoto(d)) SetzeFoto(() => Ablage.Foto(d));
             else Melden("In der Zwischenablage ist kein Bild.");
         };
-        _kamera.Click += async (_, _) => await KameraAsync();
+        _kamera.Beginnt += () => { _kameraFuer = _e?.Id; _stand.Text = "Hole das Bild von der Kamera …"; };
+        _kamera.Gescheitert += () => _stand.Text = "";
+        // Wurde inzwischen ein anderer Eintrag gewählt, gehört das Bild nicht dorthin.
+        _kamera.Geholt += (bild, _) => { if (_e is { } e && e.Id == _kameraFuer) SetzeFoto(() => bild); };
         _buch.Geaendert += Fuellen;
         VisibleChanged += (_, _) => { if (!Visible) Sichern(); };
         Zeige();
@@ -85,7 +90,7 @@ internal sealed class TagebuchSeite : TabPage
             (Zeile(Text("Ergebnis:"), _ergebnis, _stand), SizeType.AutoSize, 0),
             (Text("Notiz:"), SizeType.AutoSize, 0), (_notiz, SizeType.Percent, 22),
             (Text("Einstellungen:"), SizeType.AutoSize, 0), (_werte, SizeType.Percent, 28),
-            (Zeile(_foto, _einfuegen, _kamera), SizeType.AutoSize, 0),
+            (Zeile(_foto, _einfuegen), SizeType.AutoSize, 0), (_kamera, SizeType.AutoSize, 0),
             (_bild, SizeType.Percent, 50));
         var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 46));
@@ -129,13 +134,13 @@ internal sealed class TagebuchSeite : TabPage
         _fuellt = true;
         bool da = _e is not null;
         foreach (var c in new Control[] { _ergebnis, _notiz, _foto, _einfuegen, _loeschen }) c.Enabled = da;
-        _kamera.Enabled = da && !_holtKamera;
+        _kamera.Erlaube(da);
         _kopf.Text = _e is { } e
             ? $"{(e.Datei.Length > 0 ? e.Datei : "Ohne Datei")}\n{e.Zeit:dd.MM.yyyy HH:mm}, {e.Drucker}, {e.Filament}".Replace("&", "&&")
             : "Halte hier fest, wie deine Drucke geworden sind. „Neuer Eintrag …“ übernimmt die Einstellungen aus der Druckdatei.";
         _ergebnis.SelectedIndex = (int)(_e?.Ergebnis ?? Ergebnis.Offen);
         _notiz.Text = _e?.Notiz.ReplaceLineEndings() ?? "";
-        _werte.Text = _e is null ? "" : _e.Einstellungen.Count > 0 ? string.Join(Environment.NewLine, _e.Einstellungen) : "Nicht bekannt";
+        _werte.Text = _e is null ? "" : _e.Einstellungen.Count > 0 ? string.Join(Environment.NewLine, _e.Einstellungen.Select(CuraNamen.Lesbar)) : "Nicht bekannt";
         _stand.Text = "";
         var alt = _bild.Image;
         _bild.Image = null;
@@ -196,25 +201,6 @@ internal sealed class TagebuchSeite : TabPage
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException)
         { Melden("Das Foto ließ sich nicht öffnen.\n\n" + ex.Message); }
         finally { UseWaitCursor = false; }
-    }
-
-    private async Task KameraAsync()
-    {
-        if (_e?.Id is not { } id) return;
-        if (_kontext().Pi is not { } pi) { Melden("Für das Kamerabild erst im Tab „Assistent“ mit OctoPrint verbinden."); return; }
-        _holtKamera = true;
-        _kamera.Enabled = false;
-        _stand.Text = "Hole das Bild von der Kamera …";
-        try
-        {
-            var bild = await Foto.VonKameraAsync(pi, _ende);
-            if (IsDisposed) return;
-            // Wurde inzwischen ein anderer Eintrag gewählt, gehört das Bild nicht dorthin.
-            if (_e?.Id == id) SetzeFoto(() => bild);
-        }
-        catch (OperationCanceledException) when (_ende.IsCancellationRequested) { return; }
-        catch (Exception ex) { if (!IsDisposed) { _stand.Text = ""; Melden("Das Kamerabild ließ sich nicht holen.\n\n" + ex.Message); } }
-        finally { _holtKamera = false; if (!IsDisposed) _kamera.Enabled = _e is not null; }
     }
 
     private void Melden(string text) => MessageBox.Show(this, text, Program.Titel, MessageBoxButtons.OK, MessageBoxIcon.Information);

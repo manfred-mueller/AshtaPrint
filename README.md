@@ -10,7 +10,7 @@ Der Assistent und die KI lesen nur mit und lösen am Drucker nichts aus. Im Tab 
 
 Im Tab „KI“ beurteilt Google Gemini auf Wunsch das Foto eines Testdrucks und schlägt genau eine Änderung vor.
 Dafür brauchst du einen [eigenen Schlüssel aus Google AI Studio](#eigenen-gemini-schlüssel-einrichten). Wählst du den passenden Druck aus der Liste vom Pi, kennt die KI auch deine Einstellungen. Gesendet wird erst auf Klick und nur, was die Vorschau zeigt.
-Fotos kannst du hineinziehen, auch direkt von einem per USB angeschlossenen Handy. Sie werden vorher verkleinert und von Metadaten wie dem Aufnahmeort befreit. Hat dein OctoPrint eine Kamera, holt „Kamerabild“ das aktuelle Bild mit einem Klick.
+Fotos kannst du hineinziehen, auch direkt von einem per USB angeschlossenen Handy. Sie werden vorher verkleinert und von Metadaten wie dem Aufnahmeort befreit. Hat dein OctoPrint eine Kamera, holt „Kamerabild“ das aktuelle Bild mit einem Klick. [Weitere Kameras](#weitere-kameras-einrichten) gehen auch.
 Auf Wunsch sendest du Einstellungen und Notizen bewerteter Drucke aus dem Tagebuch mit, damit die KI weiß, was bei dir funktioniert. Das ist ab Werk aus.
 
 **[Neueste Version herunterladen](https://github.com/manfred-mueller/AshtaPrint/releases/latest)** (64-Bit-Windows) · [Webseite](https://manfred-mueller.org/AshtaPrint/)
@@ -60,6 +60,19 @@ Den Schlüssel brauchst du nur für den Tab „KI“. Alles andere geht ohne.
 Windows speichert den Schlüssel verschlüsselt für dein Benutzerkonto. Behandle ihn wie ein Passwort: nicht weitergeben, nicht in Screenshots oder Fehlerberichten zeigen. Ist er doch einmal öffentlich geworden, lege in AI Studio einen neuen an und schalte den alten ab.
 
 AshtaPrint enthält keinen API-Schlüssel. Du verwendest deinen eigenen, und dafür gelten die [Bedingungen von Google](https://ai.google.dev/gemini-api/terms). Ob du den kostenlosen oder den bezahlten Dienst nutzt, entscheidest du selbst.
+
+## Weitere Kameras einrichten
+
+Das geht mit jeder Netzwerkkamera, die unter einer Webadresse ein Einzelbild liefert (oft „Snapshot“ genannt). Die Adresse steht in der Anleitung oder auf der Webseite der Kamera.
+
+1. Klicke im Tab „KI“ oder „Tagebuch“ auf **Kameras …** und dann auf **Neue Kamera**.
+2. Trage Name und Bildadresse ein, zum Beispiel `http://192.168.178.60/snapshot.jpg`. Benutzer und Passwort brauchst du nur, wenn die Kamera danach fragt.
+3. Klicke auf **Testbild holen**. Mit **Zuschneiden** ziehst du den Bereich auf, der bleiben soll, mit **Ausblenden** machst du Stellen schwarz. Was fehlt oder schwarz ist, geht weder an die KI noch ins Tagebuch.
+4. Klicke auf **Speichern**. Danach wählst du die Kamera neben „Kamerabild“ aus.
+
+Kennst du auch die Adresse des Livebilds (meist `rtsp://…`), öffnet **In VLC öffnen** es im [VLC media player](https://www.videolan.org), falls er installiert ist.
+
+Bei einer http-Adresse gehen Bild und je nach Kamera auch das Passwort unverschlüsselt durch dein Heimnetz. Nimm dafür kein Passwort, das du woanders verwendest.
 
 ## Aufbau und Bauen
 

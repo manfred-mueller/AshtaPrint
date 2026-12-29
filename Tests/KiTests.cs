@@ -96,7 +96,7 @@ public class KiTests
         Assert.StartsWith(KiTexte.FrageStandard, t);
         Assert.Contains("- Düse: 230 °C", t);
         Assert.Contains("- Schichthöhe: 0,2 mm", t);
-        Assert.Contains("- Cura speed_print: 40", t);
+        Assert.Contains("- Drucktempo: 40 mm/s", t);
         Assert.Contains("nicht bekannt", KiTexte.Baue("Hallo", Petg, Drucker.Ender3Pro, null));
     }
 

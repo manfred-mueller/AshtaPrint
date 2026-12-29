@@ -64,7 +64,7 @@ internal sealed class Hauptfenster : Form
         tabs.TabPages.Add(tabHilfe);
         _ki = new KiSeite(Kontext, () => _e, Speichern, _tagebuch, _ende.Token);
         tabs.TabPages.Add(_ki);
-        _tagebuchSeite = new TagebuchSeite(Kontext, _tagebuch, _ende.Token);
+        _tagebuchSeite = new TagebuchSeite(Kontext, () => _e, Speichern, _tagebuch, _ende.Token);
         tabs.TabPages.Add(_tagebuchSeite);
         Controls.Add(tabs);
         // Nach den Tabs hinzugefügt, damit das Menü darüber Platz bekommt.

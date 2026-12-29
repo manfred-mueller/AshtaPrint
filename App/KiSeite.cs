@@ -12,7 +12,7 @@ internal sealed class KiSeite : TabPage
     private readonly Label _bildHinweis = new() { AutoSize = true, Text = "Foto hierher ziehen, wählen oder einfügen." };
     private readonly Button _waehlen = new() { Text = "Foto wählen …", AutoSize = true };
     private readonly Button _einfuegen = new() { Text = "Einfügen", AutoSize = true };
-    private readonly Button _kamera = new() { Text = "Kamerabild", AutoSize = true };
+    private readonly KameraWahl _kamera;
     private readonly Button _entfernen = new() { Text = "Entfernen", AutoSize = true, Enabled = false };
     private readonly TextBox _frage = new() { Dock = DockStyle.Fill, Multiline = true, MaxLength = 2000, PlaceholderText = "Zum Beispiel: Der Schornstein ist beim Abnehmen abgebrochen." };
     private readonly ComboBox _druck = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 460, DropDownWidth = 560 };
@@ -33,7 +33,6 @@ internal sealed class KiSeite : TabPage
     private byte[]? _jpeg;
     /// <summary>Letzte Antwort, solange Foto, Frage und Druck noch dieselben sind.</summary>
     private KiAntwort? _letzteAntwort;
-    private bool _holtKamera;
     private bool _sendet, _fuellt, _listeLaeuft;
     private IReadOnlyList<PiDatei> _piDateien = [];
     private GcodeInfo? _piInfo;
@@ -53,6 +52,7 @@ internal sealed class KiSeite : TabPage
         (_kontext, _einstellungen, _speichern, _tagebuch, _ende) = (kontext, einstellungen, speichern, tagebuch, ende);
         Padding = new Padding(8);
         AllowDrop = true;
+        _kamera = new(kontext, einstellungen, speichern, ende);
         Controls.Add(Bauen());
 
         // Das Antwortfeld nimmt Gezogenes sonst selbst entgegen und lehnt Fotos ab.
@@ -69,7 +69,9 @@ internal sealed class KiSeite : TabPage
             if (d.ShowDialog(this) == DialogResult.OK) Setze(() => Foto.Laden(d.FileName));
         };
         _einfuegen.Click += (_, _) => Einfuegen();
-        _kamera.Click += async (_, _) => await KameraAsync();
+        _kamera.Beginnt += () => _bildHinweis.Text = "Hole das Bild von der Kamera …";
+        _kamera.Gescheitert += () => _bildHinweis.Text = "Kein neues Kamerabild.";
+        _kamera.Geholt += (bild, name) => Setze(() => bild, $"{name}, {DateTime.Now:HH:mm} Uhr, {bild.Length / 1024} KB");
         _entfernen.Click += (_, _) => Setze(null);
         _frage.TextChanged += (_, _) => { _letzteAntwort = null; Aktualisieren(); };
         _druck.SelectedIndexChanged += async (_, _) => { if (!_fuellt) { _letzteAntwort = null; await DruckGewaehltAsync(); } };
@@ -100,7 +102,7 @@ internal sealed class KiSeite : TabPage
         }
         static Label Text(string s) => new() { Text = s, AutoSize = true, Margin = new Padding(3, 6, 3, 2) };
 
-        var links = Spalte((Zeile(_waehlen, _einfuegen, _kamera, _entfernen), SizeType.AutoSize, 0), (_bildHinweis, SizeType.AutoSize, 0), (_bild, SizeType.Percent, 100));
+        var links = Spalte((Zeile(_waehlen, _einfuegen, _entfernen), SizeType.AutoSize, 0), (_kamera, SizeType.AutoSize, 0), (_bildHinweis, SizeType.AutoSize, 0), (_bild, SizeType.Percent, 100));
         var rechts = Spalte(
             (Text("Was ist passiert, oder was stört dich? (Die KI übersieht sonst leicht das Wichtigste.)"), SizeType.AutoSize, 0), (_frage, SizeType.Absolute, 60),
             (Text("Welcher Druck ist auf dem Foto? Dann kennt die KI deine Einstellungen."), SizeType.AutoSize, 0), (Zeile(_druck, _neuLaden), SizeType.AutoSize, 0), (_erfahrungen, SizeType.AutoSize, 0),
@@ -214,28 +216,6 @@ internal sealed class KiSeite : TabPage
         { Melden("Dieses Bildformat geht nicht. Bitte nimm JPG oder PNG. HEIC-Fotos vom iPhone musst du vorher umwandeln."); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
         { Melden("Das Foto ließ sich nicht öffnen. Kommt es vom Handy, entsperre es und versuch es noch einmal.\n\n" + ex.Message); }
-    }
-
-    private async Task KameraAsync()
-    {
-        if (_holtKamera) return;
-        if (_kontext().Pi is not { } pi) { Melden("Für das Kamerabild erst im Tab „Assistent“ mit OctoPrint verbinden."); return; }
-        _holtKamera = true;
-        _kamera.Enabled = false;
-        _bildHinweis.Text = "Hole das Bild von der Kamera …";
-        try
-        {
-            var bild = await Foto.VonKameraAsync(pi, _ende);
-            if (!IsDisposed) Setze(() => bild, $"Kamerabild von {DateTime.Now:HH:mm} Uhr, {bild.Length / 1024} KB");
-        }
-        catch (OperationCanceledException) when (_ende.IsCancellationRequested) { }
-        catch (Exception ex)
-        {
-            if (IsDisposed) return;
-            _bildHinweis.Text = "Kein neues Kamerabild.";
-            Melden("Das Kamerabild ließ sich nicht holen.\n\n" + ex.Message);
-        }
-        finally { _holtKamera = false; if (!IsDisposed) _kamera.Enabled = true; }
     }
 
     private void InsTagebuch()

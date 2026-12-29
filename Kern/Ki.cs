@@ -75,7 +75,8 @@ public static class KiTexte
         Zeile("Lüfter meist", g.LuefterProzent, "%");
         if (g.Wandzahl is { } n) t.Add(g.WandzahlGeschaetzt ? $"Wände: etwa {n} (aus den Bahnen geschätzt)" : $"Wände: {n}");
         foreach (var (name, wert) in g.ProfilAenderungen.Where(p => p.Key.All(c => char.IsAsciiLetterOrDigit(c) || c == '_') && p.Value.Length <= 30).Take(20))
-            t.Add($"Cura {name}: {wert}");
+            // Steht oben schon als gemessener Wert.
+            if (!(name == "wall_line_count" && g.Wandzahl is not null) && !(name == "layer_height" && g.Schichthoehe is not null)) t.Add(CuraNamen.Zeile(name, wert));
         return t;
     }
 

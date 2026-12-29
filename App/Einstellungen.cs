@@ -24,6 +24,10 @@ internal sealed class Einstellungen
     public int SpuleGramm { get; set; } = 250;
     /// <summary>Bewertete Drucke aus dem Tagebuch an die KI mitsenden.</summary>
     public bool KiErfahrungen { get; set; }
+    /// <summary>Drehung, Zuschnitt und verdeckte Bereiche der Kamera aus OctoPrint.</summary>
+    public KameraEinstellung OctoPrintKamera { get; set; } = KameraEinstellung.OctoPrint;
+    public List<KameraEinstellung> WeitereKameras { get; set; } = [];
+    public string LetzteKamera { get; set; } = KameraEinstellung.OctoPrintId;
     /// <summary>Aufbau der Datei. Fehlt die Angabe, stammt sie aus 0.5 oder früher.</summary>
     public int Stand { get; set; }
 
@@ -33,6 +37,8 @@ internal sealed class Einstellungen
     private static readonly JsonSerializerOptions Format = new() { WriteIndented = true };
     private static readonly byte[] KennungOctoPrint = Encoding.UTF8.GetBytes("AshtaPrint.OctoPrint.v1");
     private static readonly byte[] KennungKi = Encoding.UTF8.GetBytes("AshtaPrint.Ki.v1");
+
+    private static readonly byte[] KennungKamera = Encoding.UTF8.GetBytes("AshtaPrint.Kamera.v1");
 
     /// <summary>Wirft bei einer beschädigten Datei, statt sie stillschweigend zu ersetzen.</summary>
     public static Einstellungen Laden()
@@ -64,6 +70,10 @@ internal sealed class Einstellungen
     /// <summary>Null, wenn kein Schlüssel da ist oder er zu einem anderen Windows-Konto gehört.</summary>
     public string? Schluessel() => Oeffnen(SchluesselGeschuetzt, KennungOctoPrint);
     public string? KiSchluessel() => Oeffnen(KiSchluesselGeschuetzt, KennungKi);
+
+    public static string PasswortSchuetzen(string klartext) => klartext.Length == 0 ? "" : Schuetzen(klartext, KennungKamera);
+    /// <summary>Null, wenn ein Passwort da ist, aber zu einem anderen Windows-Konto gehört.</summary>
+    public static string? PasswortOeffnen(string geschuetzt) => geschuetzt.Length == 0 ? "" : Oeffnen(geschuetzt, KennungKamera);
 
     private static string Schuetzen(string klartext, byte[] kennung) => Convert.ToBase64String(
         ProtectedData.Protect(Encoding.UTF8.GetBytes(klartext), kennung, DataProtectionScope.CurrentUser));

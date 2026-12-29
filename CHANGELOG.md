@@ -1,10 +1,16 @@
 # Changelog
 
-## [0.8.0] - 2026-12-28
+## [0.9.0] - 2026-12-29
+
+Enthält auch alles aus 0.8.0, das nicht einzeln erschienen ist.
 
 ### Features
+- **Weitere Kameras.** Unter „Kameras …“ trägst du beliebig viele Netzwerkkameras ein, die ein Einzelbild per http liefern, auf Wunsch mit Benutzer und Passwort. Windows speichert das Passwort verschlüsselt.
+- **Bild zuschneiden und ausblenden.** Für jede Kamera ziehst du mit der Maus auf, was vom Bild bleibt und was schwarz wird. Das gilt für die KI und das Tagebuch. Kopfüber montierte Kameras lassen sich drehen.
+- **Livebild in VLC.** Ist das Livebild einer Kamera eingetragen, öffnet es ein Klick im installierten VLC.
+- **Verständliche Einstellungen.** Im Tagebuch und in der Anfrage an die KI steht „Haftung: Brim“ statt „adhesion_type: brim“. Das gilt für 185 Einstellungen aus Cura, seltene behalten ihren Namen.
 - **Startcheck.** Der neue Knopf im Tab „Assistent“ rechnet vor langen Drucken aus, ob das Filament auf der Rolle reicht und wann der Druck fertig ist. Dazu kommt eine kurze Liste zum Abhaken: Bett, Riemen und Halterungen, Filament, Kabel, Düse, erste Schicht. Das geht ohne KI.
-- **Kamerabild auf Knopfdruck.** Im Tab „KI“ und im Tagebuch holt „Kamerabild“ ein aktuelles Bild der OctoPrint-Kamera, richtig gedreht. An die KI geht es wie bisher erst mit „An Gemini senden“.
+- **Kamerabild auf Knopfdruck.** Im Tab „KI“ und im Tagebuch holt „Kamerabild“ ein aktuelles Bild der gewählten Kamera, bei der OctoPrint-Kamera gleich richtig gedreht. An die KI geht es wie bisher erst mit „An Gemini senden“.
 - **Drucktagebuch.** Der neue Tab „Tagebuch“ hält zu jedem Druck Einstellungen, Foto, Ergebnis und Notiz fest. Alles bleibt auf deinem PC. Auf Wunsch gehen Einstellungen und Notizen bewerteter Drucke als Erfahrung mit an die KI, sichtbar in der Vorschau.
 
 ## [0.7.0] - 2026-12-27
