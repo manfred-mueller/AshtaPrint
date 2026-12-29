@@ -65,12 +65,20 @@ AshtaPrint enthält keinen API-Schlüssel. Du verwendest deinen eigenen, und daf
 
 Das geht mit jeder Netzwerkkamera, die unter einer Webadresse ein Einzelbild liefert (oft „Snapshot“ genannt). Die Adresse steht in der Anleitung oder auf der Webseite der Kamera.
 
-1. Klicke im Tab „KI“ oder „Tagebuch“ auf **Kameras …** und dann auf **Neue Kamera**.
+1. Klicke im Tab „Kameras“ auf **Kameras …** und dann auf **Neue Kamera**.
 2. Trage Name und Bildadresse ein, zum Beispiel `http://192.168.178.60/snapshot.jpg`. Benutzer und Passwort brauchst du nur, wenn die Kamera danach fragt.
 3. Klicke auf **Testbild holen**. Mit **Zuschneiden** ziehst du den Bereich auf, der bleiben soll, mit **Ausblenden** machst du Stellen schwarz. Was fehlt oder schwarz ist, geht weder an die KI noch ins Tagebuch.
 4. Klicke auf **Speichern**. Danach wählst du die Kamera neben „Kamerabild“ aus.
 
-Kennst du auch die Adresse des Livebilds (meist `rtsp://…`), trag sie unter **Livebild** ein. Der Knopf **Livebild** zeigt die Kamera dann in einem eigenen Fenster, so gedreht, zugeschnitten und ausgeblendet wie eingestellt. Die Kamera muss dafür H.264 oder JPG senden. **In VLC öffnen** zeigt das unveränderte Bild im [VLC media player](https://www.videolan.org), falls er installiert ist. Bei der OctoPrint-Kamera geht **Livebild** meist ohne Eintrag.
+### Livebilder ansehen
+
+Trag dafür unter **Kameras …** auch die Adresse des Livebilds ein, meist `rtsp://…`. Bei der OctoPrint-Kamera geht es meist ohne Eintrag.
+
+Im Tab **Kameras** hakst du oben an, welche Livebilder du sehen willst. Ein Doppelklick macht eines groß, noch einer führt zurück. **Eigenes Fenster** löst ein Bild heraus, zum Beispiel für einen zweiten Bildschirm. Drehung, Zuschnitt und ausgeblendete Bereiche gelten auch hier. Die Bilder laufen nur, solange der Tab zu sehen ist.
+
+Die Kamera muss H.264 oder JPG senden. Sendet sie H.265, zeigt **In VLC öffnen** unter **Kameras …** das unveränderte Bild im [VLC media player](https://www.videolan.org), falls er installiert ist.
+
+### Sicherheit
 
 Bei einer http-Adresse gehen Bild und je nach Kamera auch das Passwort unverschlüsselt durch dein Heimnetz. Nimm dafür kein Passwort, das du woanders verwendest.
 

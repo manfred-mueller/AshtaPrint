@@ -1,4 +1,4 @@
-// Zeigt den Strom „kamera“ aus go2rtc. AshtaPrint setzt vorher window.ashtaprint, siehe App/LivebildFenster.cs.
+// Zeigt den Strom „kamera“ aus go2rtc. AshtaPrint setzt vorher window.ashtaprint, siehe App/LivebildAnsicht.cs.
 'use strict';
 const e = window.ashtaprint;
 const video = document.getElementById('video'), bild = document.getElementById('bild'), meldung = document.getElementById('meldung');
@@ -39,7 +39,7 @@ function male(quelle, qw, qh) {
 
 function deutsch(text) {
   const t = text.toLowerCase();
-  if (t.includes('codecs not matched')) return ['Die Kamera sendet ein Videoformat, das hier nicht geht (oft H.265).\nStell in der Kamera H.264 ein oder nimm „In VLC öffnen“.', true];
+  if (t.includes('codecs not matched')) return ['Die Kamera sendet ein Videoformat, das hier nicht geht (oft H.265).\nStell in der Kamera H.264 ein oder nimm „In VLC öffnen“ unter „Kameras …“.', true];
   if (/wrong user|user\/pass|unauthorized|\b401\b|\b403\b|forbidden/.test(t))
     return ['Die Kamera verlangt eine Anmeldung oder lehnt Benutzer oder Passwort ab.\nBeides trägst du unter „Kameras …“ ein.', true];
   if (/\b404\b|not found|wrong response on describe/.test(t)) return ['Unter dieser Adresse gibt es kein Livebild. Stimmt der hintere Teil der Adresse?', true];
@@ -160,6 +160,7 @@ function mse(meine, typ) {
   };
 }
 
+document.addEventListener('dblclick', () => window.chrome?.webview?.postMessage('doppelklick'));
 video.addEventListener('error', () => { if (video.src) gescheitert(nummer, ''); });
 zeige('Verbinde mit der Kamera …');
 verbinden();

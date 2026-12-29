@@ -47,6 +47,9 @@ public sealed record KameraEinstellung
     public static KameraEinstellung OctoPrint { get; } = new() { Id = OctoPrintId, Name = "OctoPrint-Kamera" };
     [System.Text.Json.Serialization.JsonIgnore] public bool IstOctoPrint => Id == OctoPrintId;
 
+    /// <summary>Bei der OctoPrint-Kamera nennt OctoPrint selbst die Adresse.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool HatLivebild => IstOctoPrint || Livebild.Length > 0;
+
     /// <summary>Dreht das Bild weiter. Zuschnitt und verdeckte Bereiche bleiben an derselben Stelle im Motiv.</summary>
     public KameraEinstellung Weitergedreht() => this with
     { Drehung = (Drehung + 1) % 4, Zuschnitt = Zuschnitt?.Gedreht(), Verdeckt = [.. Verdeckt.Select(b => b.Gedreht())] };

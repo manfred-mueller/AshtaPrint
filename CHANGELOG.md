@@ -3,8 +3,12 @@
 ## [0.10.0] - 2026-12-29
 
 ### Features
-- **Livebild direkt in AshtaPrint.** Der neue Knopf „Livebild“ zeigt die gewählte Kamera in einem eigenen Fenster, ohne VLC. Das geht mit der OctoPrint-Kamera und mit jeder Kamera, bei der ein Livebild eingetragen ist (H.264 oder JPG). Benutzer und Passwort nimmt AshtaPrint aus den Kamera-Einstellungen. Drehung, Zuschnitt und ausgeblendete Bereiche gelten auch im Livebild. Reißt die Verbindung ab, verbindet es sich neu.
+- **Livebild direkt in AshtaPrint.** Der neue Tab „Kameras“ zeigt die ausgewählten Livebilder nebeneinander, ohne VLC. Ein Doppelklick macht ein Bild groß und wieder klein, „Eigenes Fenster“ löst es heraus. Die Bilder laufen nur, solange der Tab zu sehen ist. In den Tabs „KI“ und „Tagebuch“ öffnet der Knopf „Livebild“ dasselbe Fenster.
+- **Für fast alle Kameras.** Das Livebild geht mit der OctoPrint-Kamera und mit jeder Kamera, bei der ein Livebild eingetragen ist (H.264 oder JPG). Benutzer und Passwort nimmt AshtaPrint aus den Kamera-Einstellungen. Drehung, Zuschnitt und ausgeblendete Bereiche gelten auch im Livebild. Reißt die Verbindung ab, verbindet es sich neu.
 - **go2rtc liegt bei.** Das Livebild verwendet das freie Programm [go2rtc](https://github.com/AlexxIT/go2rtc) (MIT-Lizenz). Es läuft nur, solange ein Livebild offen ist, und ist nur auf deinem PC erreichbar.
+
+### Änderungen
+- **„In VLC öffnen“ steht jetzt unter „Kameras …“** neben der Adresse des Livebilds. Das hilft bei Kameras, die H.265 senden.
 
 ## [0.9.0] - 2026-12-29
 

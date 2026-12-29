@@ -61,6 +61,7 @@ internal sealed class Hauptfenster : Form
         var tabHilfe = new TabPage("Assistent") { Padding = new Padding(8), AllowDrop = true };
         tabHilfe.Controls.Add(BaueAssistent());
         tabs.TabPages.Add(tabWeb);
+        tabs.TabPages.Add(new KamerasSeite(() => _e, () => _client, Speichern, _ende.Token));
         tabs.TabPages.Add(tabHilfe);
         _ki = new KiSeite(Kontext, () => _e, Speichern, _tagebuch, _ende.Token);
         tabs.TabPages.Add(_ki);

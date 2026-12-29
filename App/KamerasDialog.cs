@@ -9,6 +9,7 @@ internal sealed class KamerasDialog : Form
     private readonly Button _neu = new() { Text = "Neue Kamera", AutoSize = true };
     private readonly Button _weg = new() { Text = "Entfernen", AutoSize = true };
     private readonly TextBox _name = Feld(60), _adresse = Feld(1000), _live = Feld(1000), _benutzer = Feld(100), _passwort = Feld(200);
+    private readonly Button _vlc = new() { Text = "In VLC öffnen", AutoSize = true, Enabled = false, Anchor = AnchorStyles.Right, Margin = new Padding(3, 0, 0, 0) };
     private readonly Button _test = new() { Text = "Testbild holen", AutoSize = true };
     private readonly Button _drehen = new() { Text = "Drehen", AutoSize = true };
     private readonly RadioButton _schneiden = new() { Text = "Zuschneiden", AutoSize = true, Checked = true };
@@ -31,6 +32,18 @@ internal sealed class KamerasDialog : Form
     public IReadOnlyList<KameraEinstellung> Ergebnis => _liste;
     public string Gewaehlt => _liste[_i].Id;
 
+    /// <summary>Zeigt das Fenster und übernimmt das Ergebnis. False bei „Abbrechen“.</summary>
+    public static bool Verwalten(IWin32Window fenster, Einstellungen e, int gewaehlt, OctoPrintClient? pi, Action speichern, CancellationToken ende)
+    {
+        using var d = new KamerasDialog([e.OctoPrintKamera, .. e.WeitereKameras], gewaehlt, pi, ende);
+        if (d.ShowDialog(fenster) != DialogResult.OK) return false;
+        e.OctoPrintKamera = d.Ergebnis[0];
+        e.WeitereKameras = [.. d.Ergebnis.Skip(1)];
+        e.LetzteKamera = d.Gewaehlt;
+        speichern();
+        return true;
+    }
+
     public KamerasDialog(IEnumerable<KameraEinstellung> kameras, int gewaehlt, OctoPrintClient? pi, CancellationToken ende)
     {
         (_liste, _pi, _ende) = ([.. kameras], pi, ende);
@@ -50,6 +63,8 @@ internal sealed class KamerasDialog : Form
         _neu.Click += (_, _) => Neu();
         _weg.Click += (_, _) => Entfernen();
         _name.TextChanged += (_, _) => { if (!_zeigt) { Uebernehmen(); _zeigt = true; _wahl.Items[_i] = _name.Text; _zeigt = false; } };
+        _live.TextChanged += (_, _) => _vlc.Enabled = _live.Text.Trim().Length > 0;
+        _vlc.Click += (_, _) => { Uebernehmen(); Vlc.Oeffnen(this, _liste[_i]); };
         _test.Click += async (_, _) => await TestbildAsync();
         _drehen.Click += (_, _) =>
         {
@@ -79,7 +94,7 @@ internal sealed class KamerasDialog : Form
         var felder = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 2, Margin = new Padding(0) };
         felder.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         felder.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        void Zeile(string text, TextBox f)
+        void Zeile(string text, Control f)
         {
             felder.Controls.Add(new Label { Text = text, AutoSize = true, Anchor = AnchorStyles.Left });
             felder.Controls.Add(f);
@@ -89,7 +104,13 @@ internal sealed class KamerasDialog : Form
         _benutzer.PlaceholderText = "nur, wenn die Kamera danach fragt";
         Zeile("Name:", _name);
         Zeile("Bildadresse:", _adresse);
-        Zeile("Livebild:", _live);
+        // Falls das eingebaute Livebild nicht geht, zum Beispiel bei H.265, und zum Eingrenzen von Fehlern.
+        var live = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = new Padding(0) };
+        live.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        live.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        live.Controls.Add(_live, 0, 0);
+        live.Controls.Add(_vlc, 1, 0);
+        Zeile("Livebild:", live);
         Zeile("Benutzer:", _benutzer);
         Zeile("Passwort:", _passwort);
 

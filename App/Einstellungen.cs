@@ -28,6 +28,18 @@ internal sealed class Einstellungen
     public KameraEinstellung OctoPrintKamera { get; set; } = KameraEinstellung.OctoPrint;
     public List<KameraEinstellung> WeitereKameras { get; set; } = [];
     public string LetzteKamera { get; set; } = KameraEinstellung.OctoPrintId;
+    /// <summary>Kennungen der Kameras, die der Tab „Kameras“ zeigt. Null, solange nichts ausgewählt wurde.</summary>
+    public List<string>? KamerasImTab { get; set; }
+
+    /// <summary>Reihenfolge im Tab „Kameras“: erst die eigenen, dann die OctoPrint-Kamera.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public IReadOnlyList<KameraEinstellung> KamerasFuerTab => [.. WeitereKameras, OctoPrintKamera];
+    /// <summary>Ohne eigene Auswahl die ersten zwei, die ein Livebild haben.</summary>
+    public IReadOnlyList<KameraEinstellung> GezeigteKameras()
+    {
+        var mitLivebild = KamerasFuerTab.Where(k => k.HatLivebild);
+        return [.. KamerasImTab is { } wahl ? mitLivebild.Where(k => wahl.Contains(k.Id)) : mitLivebild.Take(2)];
+    }
+
     /// <summary>Aufbau der Datei. Fehlt die Angabe, stammt sie aus 0.5 oder früher.</summary>
     public int Stand { get; set; }
 
