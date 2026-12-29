@@ -51,6 +51,7 @@ ol li+li{margin:0}ol li{display:grid;gap:10px;align-content:start;height:100%;gr
 .st{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;margin-bottom:8px}
 .st i{height:14px;border-radius:7px;background:#8fd3db}.st i:first-child{background:var(--orange)}
 .three{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(32px,5vw,80px)}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px clamp(28px,4vw,56px);margin-top:36px}.trio>div{display:grid;gap:12px;align-content:start}
 .three p+p,.three p{max-width:38em}
 footer{background:var(--deep);color:#cfe3e7;--link:#fff;font-size:15px}
 footer .in{padding-block:40px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px 28px;align-items:start}
@@ -60,7 +61,8 @@ dialog::backdrop{background:#0a2b34ee}
 dialog img{display:block;width:max(100%,900px);max-width:1099px;height:auto;margin:64px auto 24px}
 dialog button{position:fixed;top:10px;right:14px;min-height:44px;padding:0 20px;border:0;border-radius:22px;background:#fff;color:var(--sea);font:800 16px Nunito,sans-serif;cursor:pointer}
 @media(max-width:820px){
-.two,.two.r,.three{grid-template-columns:minmax(0,1fr)}.two.r .shot,.two.r .msg{order:0}
+
+.two,.two.r,.three,.trio{grid-template-columns:minmax(0,1fr)}.two.r .shot,.two.r .msg{order:0}
 ol{grid-template-columns:repeat(2,minmax(0,1fr))}
 nav .sec{display:none}}
 @media(max-width:600px){
@@ -96,8 +98,12 @@ footer .in{grid-template-columns:minmax(0,1fr)}}
 <h2><span lang="de">Das Programm AshtaPrint</span><span lang="en">The AshtaPrint program</span></h2>
 <p lang="de">Das Programm übermittelt keine Daten an mich. Es verbindet sich mit dem OctoPrint, dessen Adresse du einträgst.</p>
 <p lang="en">The program sends no data to me. It connects to the OctoPrint whose address you enter.</p>
-<p lang="de">Klickst du im Tab „KI“ auf Senden, gehen dein Text, die angezeigten Druckeinstellungen, das Foto und eine feste Anweisung mit deinem eigenen Schlüssel an Google Gemini. Dafür gelten die <a href="https://ai.google.dev/gemini-api/terms">Bedingungen von Google</a>.</p>
-<p lang="en">When you click send in the AI tab, your text, the print settings shown, the photo and a fixed instruction go to Google Gemini using your own key. <a href="https://ai.google.dev/gemini-api/terms">Google’s terms</a> apply.</p>
+<p lang="de">Trägst du weitere Kameras ein, holt AshtaPrint deren Bilder direkt von der eingetragenen Adresse. Adresse und Benutzername stehen in den Einstellungen auf deinem PC, das Passwort verschlüsselt Windows für dein Benutzerkonto. Beginnt die Adresse mit http, gehen das Bild und je nach Kamera auch das Passwort unverschlüsselt durch dein Netz. Das Livebild öffnet der VLC media player, ein eigenes Programm.</p>
+<p lang="en">If you add further cameras, AshtaPrint fetches their images directly from the address you enter. Address and user name are kept in the settings on your PC, and Windows encrypts the password for your user account. If the address starts with http, the image and, depending on the camera, the password travel through your network unencrypted. The live stream is opened by VLC media player, a separate program.</p>
+<p lang="de">Das Drucktagebuch mit Einstellungen, Fotos, Ergebnissen und Notizen liegt auf deinem PC im Ordner <span style="overflow-wrap:anywhere">%LocalAppData%\AshtaPrint\Tagebuch</span>. Einträge löschst du im Tab „Tagebuch“.</p>
+<p lang="en">The print diary with settings, photos, results and notes is stored on your PC in the folder <span style="overflow-wrap:anywhere">%LocalAppData%\AshtaPrint\Tagebuch</span>. You can delete entries in the “Tagebuch” (diary) tab.</p>
+<p lang="de">Klickst du im Tab „KI“ auf Senden, gehen dein Text, die angezeigten Druckeinstellungen, das Foto und eine feste Anweisung mit deinem eigenen Schlüssel an Google Gemini. Was du im Kamerabild abschneidest oder schwärzt, ist nicht dabei. Nur wenn du „Bewertete Drucke aus dem Tagebuch mitsenden“ einschaltest, gehen zusätzlich Einstellungen, Ergebnisse und Notizen von bis zu fünf früheren Drucken mit, aber keine Fotos aus dem Tagebuch. Ab Werk ist das aus. Für alles Gesendete gelten die <a href="https://ai.google.dev/gemini-api/terms">Bedingungen von Google</a>.</p>
+<p lang="en">When you click send in the AI tab, your text, the print settings shown, the photo and a fixed instruction go to Google Gemini using your own key. Anything you crop or black out in the camera image is not included. Only if you turn on “Bewertete Drucke aus dem Tagebuch mitsenden” (include rated prints from the diary) are settings, results and notes of up to five earlier prints sent as well, but no photos from the diary. This is off by default. <a href="https://ai.google.dev/gemini-api/terms">Google’s terms</a> apply.</p>
 <p lang="de">Der Tab „OctoPrint“ nutzt Microsoft Edge WebView2. Der Schutzfilter Microsoft Defender SmartScreen ist dort abgeschaltet. WebView2 kann, auch abhängig von deinen Windows-Einstellungen, Diagnosedaten an Microsoft senden. Mehr dazu steht in der <a href="https://aka.ms/privacy">Datenschutzerklärung von Microsoft</a>.</p>
 <p lang="en">The OctoPrint tab uses Microsoft Edge WebView2. Microsoft Defender SmartScreen is turned off there. WebView2 may send diagnostic data to Microsoft, partly depending on your Windows settings. See the <a href="https://aka.ms/privacy">Microsoft privacy statement</a>.</p>
 <h2><span lang="de">Deine Rechte</span><span lang="en">Your rights</span></h2>
@@ -107,8 +113,8 @@ footer .in{grid-template-columns:minmax(0,1fr)}}
 <p lang="en"><strong>Objection: where processing is based on legitimate interest, you may object at any time on grounds relating to your particular situation.</strong></p>
 <p lang="de">Du kannst dich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren, zum Beispiel bei der <a href="https://www.ldi.nrw.de">Landesbeauftragten für Datenschutz und Informationsfreiheit Nordrhein-Westfalen</a>.</p>
 <p lang="en">You may also lodge a complaint with a data protection authority, for example the <a href="https://www.ldi.nrw.de">State Commissioner for Data Protection of North Rhine-Westphalia</a>.</p>
-<p lang="de">Stand: 27. Dezember 2026</p>
-<p lang="en">Last updated: 27 December 2026</p>
+<p lang="de">Stand: 29. Dezember 2026</p>
+<p lang="en">Last updated: 29 December 2026</p>
 </div></div></main>
 <footer><div class="in">
 <img src="bilder/symbol.svg" width="64" height="64" alt="">

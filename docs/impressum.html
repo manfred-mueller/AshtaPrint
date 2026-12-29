@@ -51,6 +51,7 @@ ol li+li{margin:0}ol li{display:grid;gap:10px;align-content:start;height:100%;gr
 .st{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;margin-bottom:8px}
 .st i{height:14px;border-radius:7px;background:#8fd3db}.st i:first-child{background:var(--orange)}
 .three{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(32px,5vw,80px)}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px clamp(28px,4vw,56px);margin-top:36px}.trio>div{display:grid;gap:12px;align-content:start}
 .three p+p,.three p{max-width:38em}
 footer{background:var(--deep);color:#cfe3e7;--link:#fff;font-size:15px}
 footer .in{padding-block:40px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px 28px;align-items:start}
@@ -60,7 +61,8 @@ dialog::backdrop{background:#0a2b34ee}
 dialog img{display:block;width:max(100%,900px);max-width:1099px;height:auto;margin:64px auto 24px}
 dialog button{position:fixed;top:10px;right:14px;min-height:44px;padding:0 20px;border:0;border-radius:22px;background:#fff;color:var(--sea);font:800 16px Nunito,sans-serif;cursor:pointer}
 @media(max-width:820px){
-.two,.two.r,.three{grid-template-columns:minmax(0,1fr)}.two.r .shot,.two.r .msg{order:0}
+
+.two,.two.r,.three,.trio{grid-template-columns:minmax(0,1fr)}.two.r .shot,.two.r .msg{order:0}
 ol{grid-template-columns:repeat(2,minmax(0,1fr))}
 nav .sec{display:none}}
 @media(max-width:600px){
