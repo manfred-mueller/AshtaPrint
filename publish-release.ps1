@@ -84,7 +84,10 @@ if (-not $NoPull) {
     if ("$(git rev-parse HEAD)".Trim() -ne $before) {
         # PowerShell hat dieses Skript schon vor dem Holen eingelesen. Neu starten,
         # damit auch Aenderungen am Skript selbst gelten.
-        & $PSCommandPath @PSBoundParameters -NoPull
+        # NoPull kann schon enthalten sein (publish-local.ps1 gibt es immer mit), und
+        # PowerShell 5.1 lehnt doppelt angegebene Parameter ab.
+        $PSBoundParameters['NoPull'] = $true
+        & $PSCommandPath @PSBoundParameters
         exit $LASTEXITCODE
     }
 }
