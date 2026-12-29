@@ -221,13 +221,38 @@ public sealed class OctoPrintClient : IDisposable
         return await GcodeInfo.LesenAsync(s, ct);
     }
 
-    /// <summary>Holt ein Einzelbild der Kamera, so wie sie es liefert. Drehen und Spiegeln stehen in der Kamera.</summary>
-    public async Task<(byte[] Bild, Kamera Kamera)> KamerabildAsync(CancellationToken ct = default)
+    /// <summary>Adressen und Drehung der Kamera aus den Einstellungen von OctoPrint.</summary>
+    public async Task<Kamera> KameraAsync(CancellationToken ct = default)
     {
         using var doc = await JsonAsync("api/settings", ct);
         if (Kind(doc?.RootElement, "webcam") is not { ValueKind: JsonValueKind.Object } w)
             throw new InvalidOperationException("OctoPrint nennt keine Kamera. Vielleicht fehlt dem Benutzer in OctoPrint das Recht „Webcam“.");
-        var kamera = Kamera.Aus(w, _basis);
+        return Kamera.Aus(w, _basis);
+    }
+
+    /// <summary>Sucht die Adresse, unter der die Kamera wirklich ein Livebild aus JPG-Bildern liefert.</summary>
+    public async Task<Uri> LivebildFindenAsync(Kamera kamera, CancellationToken ct = default)
+    {
+        var gruende = new List<string>();
+        foreach (var adresse in kamera.Stroeme)
+        {
+            try
+            {
+                using var r = await _kamera.GetAsync(adresse, HttpCompletionOption.ResponseHeadersRead, ct);
+                if (!r.IsSuccessStatusCode) { gruende.Add($"{adresse}: Antwort {(int)r.StatusCode}"); continue; }
+                if (r.Content.Headers.ContentType?.MediaType?.StartsWith("multipart/", StringComparison.OrdinalIgnoreCase) == true) return adresse;
+                gruende.Add($"{adresse}: kein Livebild");
+            }
+            catch (HttpRequestException) { gruende.Add($"{adresse}: keine Verbindung"); }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { gruende.Add($"{adresse}: keine Antwort"); }
+        }
+        throw new InvalidOperationException("Die Kamera liefert hier kein Livebild. Versucht wurde:\n" + string.Join("\n", gruende));
+    }
+
+    /// <summary>Holt ein Einzelbild der Kamera, so wie sie es liefert. Drehen und Spiegeln stehen in der Kamera.</summary>
+    public async Task<(byte[] Bild, Kamera Kamera)> KamerabildAsync(CancellationToken ct = default)
+    {
+        var kamera = await KameraAsync(ct);
         var gruende = new List<string>();
         foreach (var adresse in kamera.Adressen)
         {

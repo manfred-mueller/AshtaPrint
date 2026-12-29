@@ -27,6 +27,7 @@ internal sealed class UeberDialog : Form
         t.Controls.Add(Verweis("Lizenztext", "https://github.com/manfred-mueller/AshtaPrint/blob/main/LICENSE"));
         t.Controls.Add(Absatz("Kompatibel mit OctoPrint. AshtaPrint gehört nicht zum OctoPrint-Projekt und wird nicht von ihm unterstützt.", 10));
         t.Controls.Add(Verweis("OctoPrint ist eine eingetragene Marke.", "https://octoprint.org"));
+        t.Controls.Add(Verweis("Das Livebild verwendet go2rtc (MIT-Lizenz, © 2022 Alexey Khit).", "https://github.com/AlexxIT/go2rtc"));
         t.Controls.Add(Absatz("Falls dein Benchy sinkt, dein Filament streikt oder die Welt untergeht: AshtaPrint war's nicht. Deshalb gibt es auch keine Gewährleistung.", 12));
         var ernst = Absatz("Im Ernst: AshtaPrint macht nur Vorschläge, die Entscheidung triffst du. Lass den Drucker nicht unbeaufsichtigt laufen. Im Übrigen gelten die Regelungen der GPL 2.", 0);
         ernst.Font = new Font(Font, FontStyle.Italic);

@@ -89,7 +89,7 @@ internal sealed class KamerasDialog : Form
         _benutzer.PlaceholderText = "nur, wenn die Kamera danach fragt";
         Zeile("Name:", _name);
         Zeile("Bildadresse:", _adresse);
-        Zeile("Livebild für VLC:", _live);
+        Zeile("Livebild:", _live);
         Zeile("Benutzer:", _benutzer);
         Zeile("Passwort:", _passwort);
 

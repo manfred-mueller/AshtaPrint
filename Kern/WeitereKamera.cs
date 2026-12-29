@@ -33,7 +33,7 @@ public sealed record KameraEinstellung
     public string Id { get; init; } = Guid.NewGuid().ToString("N");
     public string Name { get; init; } = "";
     public string Adresse { get; init; } = "";
-    /// <summary>Freiwillig: Adresse des Livebilds für VLC, meist rtsp.</summary>
+    /// <summary>Freiwillig: Adresse des Livebilds, meist rtsp.</summary>
     public string Livebild { get; init; } = "";
     public string Benutzer { get; init; } = "";
     /// <summary>Für das Windows-Konto verschlüsselt.</summary>
@@ -71,13 +71,26 @@ public static class Kameraabruf
         return (new UriBuilder(u) { UserName = "", Password = "" }.Uri, Uri.UnescapeDataString(teile[0]), teile.Length > 1 ? Uri.UnescapeDataString(teile[1]) : "");
     }
 
-    /// <summary>Prüft die Adresse des Livebilds, bevor sie an VLC geht.</summary>
+    /// <summary>Prüft die Adresse des Livebilds, bevor sie an VLC oder go2rtc geht.</summary>
     public static Uri LivebildLesen(string eingabe)
     {
         if (!Uri.TryCreate(eingabe.Trim(), UriKind.Absolute, out var u) || u.Scheme is not ("rtsp" or "rtsps" or "http" or "https") || u.Host.Length == 0)
             throw new ArgumentException("Die Adresse des Livebilds ist ungültig. Sie beginnt meist mit rtsp:// und steht in der Anleitung der Kamera.");
-        if (u.UserInfo.Length > 0) throw new ArgumentException("Lass Benutzer und Passwort in der Adresse des Livebilds bitte weg. VLC fragt selbst danach.");
+        if (u.UserInfo.Length > 0) throw new ArgumentException("Lass Benutzer und Passwort in der Adresse des Livebilds bitte weg. Dafür gibt es eigene Felder.");
         return u;
+    }
+
+    /// <summary>
+    /// Adresse mit Zugangsdaten für go2rtc. Sie enthält das Passwort und darf nur im Arbeitsspeicher stehen.
+    /// Das Ergebnis passt unverändert in eine YAML-Zeichenkette mit doppelten Anführungszeichen.
+    /// </summary>
+    public static string LivebildMitZugang(Uri adresse, string benutzer, string passwort)
+    {
+        // Hinter „#“ stünden Optionen für go2rtc, die gehören nicht zur Kamera.
+        var ohne = adresse.AbsoluteUri.Split('#')[0].Replace("\\", "%5C").Replace("\"", "%22").Replace("$", "%24");
+        if (benutzer.Length == 0) return ohne;
+        int i = ohne.IndexOf("://", StringComparison.Ordinal) + 3;
+        return ohne[..i] + Uri.EscapeDataString(benutzer) + ":" + Uri.EscapeDataString(passwort) + "@" + ohne[i..];
     }
 
     public static async Task<byte[]> HolenAsync(Uri adresse, string benutzer, string passwort, CancellationToken ct = default, TimeSpan? hoechstens = null)

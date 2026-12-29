@@ -70,7 +70,7 @@ Das geht mit jeder Netzwerkkamera, die unter einer Webadresse ein Einzelbild lie
 3. Klicke auf **Testbild holen**. Mit **Zuschneiden** ziehst du den Bereich auf, der bleiben soll, mit **Ausblenden** machst du Stellen schwarz. Was fehlt oder schwarz ist, geht weder an die KI noch ins Tagebuch.
 4. Klicke auf **Speichern**. Danach wählst du die Kamera neben „Kamerabild“ aus.
 
-Kennst du auch die Adresse des Livebilds (meist `rtsp://…`), öffnet **In VLC öffnen** es im [VLC media player](https://www.videolan.org), falls er installiert ist.
+Kennst du auch die Adresse des Livebilds (meist `rtsp://…`), trag sie unter **Livebild** ein. Der Knopf **Livebild** zeigt die Kamera dann in einem eigenen Fenster, so gedreht, zugeschnitten und ausgeblendet wie eingestellt. Die Kamera muss dafür H.264 oder JPG senden. **In VLC öffnen** zeigt das unveränderte Bild im [VLC media player](https://www.videolan.org), falls er installiert ist. Bei der OctoPrint-Kamera geht **Livebild** meist ohne Eintrag.
 
 Bei einer http-Adresse gehen Bild und je nach Kamera auch das Passwort unverschlüsselt durch dein Heimnetz. Nimm dafür kein Passwort, das du woanders verwendest.
 
@@ -78,6 +78,7 @@ Bei einer http-Adresse gehen Bild und je nach Kamera auch das Passwort unverschl
 
 - `Kern`: OctoPrint- und KI-Zugriff, G-Code-Auswertung, Regeln (ohne Oberfläche)
 - `App`: Fenster (WinForms, WebView2)
+- `App/go2rtc`: Seite und Einstellungen für das Livebild. Das Programm [go2rtc](https://github.com/AlexxIT/go2rtc) (MIT-Lizenz, © 2022 Alexey Khit) holt der erste Bau von GitHub und prüft es anhand der Prüfsumme.
 - `Tests`: `dotnet test Tests`
 
 „Ashta“ ist Sanskrit für „acht“. Das Logo ist ein Kalmar: acht Arme für den Namen, und zwei Fangarme für die KI, die genau einen Vorschlag reicht.

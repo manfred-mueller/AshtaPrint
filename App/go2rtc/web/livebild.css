@@ -1,0 +1,9 @@
+html, body { height: 100%; margin: 0; background: #282828; overflow: hidden; }
+/* Das Video selbst bleibt unsichtbar: Zu sehen ist nur die Leinwand, auf der verdeckte Bereiche schon schwarz sind. */
+video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#meldung { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center;
+  padding: 2em; font: 16px/1.5 "Segoe UI", sans-serif; color: #dcdcdc; white-space: pre-line; }
+#meldung:empty { display: none; }
+#meldung.ueber { background: rgba(0, 0, 0, .55); }
+canvas[hidden] { display: none; }

@@ -1,0 +1,16 @@
+# Einstellungen für go2rtc, das AshtaPrint nur für ein offenes Livebild startet.
+# Port, Kennwort und Kamera-Adresse stehen bewusst nicht hier. AshtaPrint gibt sie
+# dem Prozess als Umgebungsvariablen mit, damit kein Passwort auf der Platte landet.
+app:
+  modules: [api, ws, http, rtsp, mp4, mjpeg]
+api:
+  listen: "127.0.0.1:${ASHTAPRINT_PORT}"
+  # Das Kennwort ist bei jedem Start ein anderes und steht vorn im Pfad. Ohne es antwortet
+  # go2rtc nur mit 404. Erlaubt sind allein die Seite in „web“ und der Videostrom.
+  base_path: "/${ASHTAPRINT_KENNWORT}"
+  static_dir: web
+  allow_paths: ["/${ASHTAPRINT_KENNWORT}/", "/${ASHTAPRINT_KENNWORT}/api/ws"]
+rtsp:
+  listen: ""
+streams:
+  kamera: "${ASHTAPRINT_KAMERA}"

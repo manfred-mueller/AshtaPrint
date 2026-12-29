@@ -14,6 +14,9 @@
 #if !FileExists(AddBackslash(SourcePath) + MyAppExeSource)
   #error Das gebaute Programm fehlt. Bitte publish-release.ps1 benutzen.
 #endif
+#if !FileExists(AddBackslash(SourcePath) + "..\ausgabe\publish\go2rtc\go2rtc.exe")
+  #error go2rtc.exe fehlt, ohne sie geht das Livebild nicht.
+#endif
 #if GetVersionNumbersString(AddBackslash(SourcePath) + MyAppExeSource) != MyAppVersion + ".0"
   #error Version der Exe passt nicht zu MyAppVersion.
 #endif
@@ -66,6 +69,8 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [Files]
 Source: "{#MyAppExeSource}"; DestDir: "{app}"; Flags: ignoreversion{#Signatur}
+; Livebild: fremdes Programm (MIT-Lizenz, Text liegt bei), deshalb unverändert und ohne eigene Signatur.
+Source: "..\ausgabe\publish\go2rtc\*"; DestDir: "{app}\go2rtc"; Flags: ignoreversion recursesubdirs
 
 [Tasks]
 ; Ohne "Flags: unchecked", sonst fehlt das Symbol bei stiller Installation.

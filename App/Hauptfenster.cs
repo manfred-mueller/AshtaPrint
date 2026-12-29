@@ -240,7 +240,7 @@ internal sealed class Hauptfenster : Form
     /// <summary>
     /// Der Tab zeigt nur das eigene OctoPrint, deshalb prüft SmartScreen hier keine Adressen bei Microsoft.
     /// Links nach außen und neue Fenster gehen in den normalen Browser, der seinen eigenen Schutz hat.
-    /// Ein weiteres WebView2-Fenster würde SmartScreen für den ganzen Datenordner wieder einschalten.
+    /// Ein weiteres WebView2-Fenster ohne diese Einstellung würde SmartScreen für den ganzen Datenordner wieder einschalten.
     /// </summary>
     private void NurOctoPrintAnzeigen(CoreWebView2 web)
     {

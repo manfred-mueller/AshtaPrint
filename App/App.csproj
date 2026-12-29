@@ -10,7 +10,7 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <RootNamespace>AshtaPrint</RootNamespace>
     <AssemblyName>AshtaPrint</AssemblyName>
-    <Version>0.9.0</Version>
+    <Version>0.10.0</Version>
     <Company>Manfred Mueller</Company>
     <ApplicationIcon>AshtaPrint.ico</ApplicationIcon>
     <WebView2LoaderPreference>Static</WebView2LoaderPreference>
@@ -28,4 +28,23 @@
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.12" />
     <ProjectReference Include="../Kern/Kern.csproj" />
   </ItemGroup>
+
+  <!-- go2rtc für das Livebild: unverändert vom Hersteller, beim ersten Bauen geholt und anhand der Prüfsumme geprüft.
+       Liegt als eigenes Programm neben AshtaPrint.exe, nicht darin. -->
+  <PropertyGroup>
+    <Go2rtcVersion>1.11.0</Go2rtcVersion>
+    <Go2rtcSha256>f2a9ab0f10f6e2fc998e320fda15d01edf5b3c66a5f834371e683c1d9bc899ba</Go2rtcSha256>
+    <Go2rtcOrdner>$(MSBuildProjectDirectory)/obj/go2rtc-$(Go2rtcVersion)/</Go2rtcOrdner>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Remove="go2rtc/**" />
+    <Content Include="go2rtc/**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <Content Include="$(Go2rtcOrdner)go2rtc_windows_amd64.exe" Link="go2rtc/go2rtc.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+  <Target Name="Go2rtcHolen" BeforeTargets="AssignTargetPaths">
+    <DownloadFile Condition="!Exists('$(Go2rtcOrdner)go2rtc_windows_amd64.exe')" Retries="3" DestinationFolder="$(Go2rtcOrdner)"
+                  SourceUrl="https://github.com/AlexxIT/go2rtc/releases/download/v$(Go2rtcVersion)/go2rtc_win64.zip" />
+    <Unzip Condition="!Exists('$(Go2rtcOrdner)go2rtc_windows_amd64.exe')" SourceFiles="$(Go2rtcOrdner)go2rtc_win64.zip" DestinationFolder="$(Go2rtcOrdner)" />
+    <VerifyFileHash File="$(Go2rtcOrdner)go2rtc_windows_amd64.exe" Hash="$(Go2rtcSha256)" Algorithm="SHA256" />
+  </Target>
 </Project>

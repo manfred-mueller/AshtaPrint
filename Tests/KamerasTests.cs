@@ -143,4 +143,30 @@ public class WeitereKameraTests
         Assert.Contains("GET / ", gehoert.ToString());
         Assert.DoesNotContain("Authorization", gehoert.ToString());
     }
+
+    [Theory]
+    [InlineData("rtsp://192.168.178.60/ch0_0.h264", "", "", "rtsp://192.168.178.60/ch0_0.h264")]
+    [InlineData("rtsp://192.168.178.60:8554/a?b=1&c=2", "ich", "", "rtsp://ich:@192.168.178.60:8554/a?b=1&c=2")]
+    [InlineData("rtsp://kamera/x", "a@b", "p:/#\"\\${X}'ä", "rtsp://a%40b:p%3A%2F%23%22%5C%24%7BX%7D%27%C3%A4@kamera/x")]
+    [InlineData("rtsp://kamera/x#header=y", "", "", "rtsp://kamera/x")]
+    public void Livebild_mit_Zugang(string adresse, string benutzer, string passwort, string erwartet) =>
+        Assert.Equal(erwartet, Kameraabruf.LivebildMitZugang(Kameraabruf.LivebildLesen(adresse), benutzer, passwort));
+
+    [Fact]
+    public void Livebild_kann_nichts_in_die_Einstellungen_schmuggeln()
+    {
+        var a = Kameraabruf.LivebildMitZugang(Kameraabruf.LivebildLesen("rtsp://kamera/\"\\${PATH}\nexec:x"), "u\"\n", "$\\");
+        Assert.DoesNotContain(a, c => c is '"' or '\\' or '\n' or '$');
+    }
+
+    [Fact]
+    public void Livebild_der_OctoPrint_Kamera()
+    {
+        var pi = new Uri("http://octopi.local/");
+        string[] Liste(string? strom) => [.. Kamera.Stromkandidaten(pi, strom).Select(u => u.ToString())];
+        Assert.Equal(["http://octopi.local/webcam/?action=stream"], Liste("/webcam/?action=stream"));
+        Assert.Equal(["http://octopi.local:8080/?action=stream", "http://octopi.local/webcam/?action=stream"], Liste("http://127.0.0.1:8080/?action=stream"));
+        Assert.Equal(["http://octopi.local/webcam/?action=stream"], Liste("webrtc://octopi.local/x"));
+        Assert.Equal(["http://octopi.local/webcam/?action=stream"], Liste(null));
+    }
 }

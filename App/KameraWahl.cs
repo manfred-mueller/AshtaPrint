@@ -7,7 +7,8 @@ internal sealed class KameraWahl : FlowLayoutPanel
 {
     private readonly ComboBox _welche = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 150, Anchor = AnchorStyles.Left };
     private readonly Button _holen = new() { Text = "Kamerabild", AutoSize = true };
-    private readonly Button _live = new() { Text = "In VLC öffnen", AutoSize = true, Enabled = false };
+    private readonly Button _live = new() { Text = "Livebild", AutoSize = true, Enabled = false };
+    private readonly Button _vlc = new() { Text = "In VLC öffnen", AutoSize = true, Enabled = false };
     private readonly Button _verwalten = new() { Text = "Kameras …", AutoSize = true };
     private readonly Func<DruckKontext> _kontext;
     private readonly Func<Einstellungen> _einstellungen;
@@ -28,9 +29,10 @@ internal sealed class KameraWahl : FlowLayoutPanel
         AutoSize = true;
         Dock = DockStyle.Fill;
         Margin = new Padding(0);
-        Controls.AddRange([_welche, _holen, _live, _verwalten]);
+        Controls.AddRange([_welche, _holen, _live, _vlc, _verwalten]);
         _holen.Click += async (_, _) => await HolenAsync();
-        _live.Click += (_, _) => { if (_welche.SelectedItem is KameraEinstellung k) Vlc.Oeffnen(this, k); };
+        _live.Click += (_, _) => { if (_welche.SelectedItem is KameraEinstellung k) LivebildFenster.Oeffnen(k, () => _kontext().Pi, _ende); };
+        _vlc.Click += (_, _) => { if (_welche.SelectedItem is KameraEinstellung k) Vlc.Oeffnen(this, k); };
         _verwalten.Click += (_, _) => Verwalten();
         _welche.SelectedIndexChanged += (_, _) =>
         {
@@ -61,7 +63,9 @@ internal sealed class KameraWahl : FlowLayoutPanel
     private void Knoepfe()
     {
         _holen.Enabled = _erlaubt && !_laeuft;
-        _live.Enabled = _welche.SelectedItem is KameraEinstellung { Livebild.Length: > 0 };
+        _vlc.Enabled = _welche.SelectedItem is KameraEinstellung { Livebild.Length: > 0 };
+        // Bei der OctoPrint-Kamera nennt OctoPrint selbst die Adresse.
+        _live.Enabled = _vlc.Enabled || _welche.SelectedItem is KameraEinstellung { IstOctoPrint: true };
     }
 
     private void Verwalten()
