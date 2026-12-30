@@ -6,7 +6,7 @@ Windows-Programm, kompatibel mit OctoPrint: Es zeigt den Drucker an und prüft G
 Zur Auswahl stehen 134 Drucker von 20 Herstellern und die Materialien PLA, PETG, TPU und ABS. Andere Drucker trägst du unter „Eigener Drucker …“ ein.
 Meldet der Drucker einen Fehler, sagt „Fehler erklären …“ auf Deutsch, was er bedeutet und was du prüfen kannst. Das geht ohne KI.
 Vor langen Drucken rechnet der „Startcheck“ aus, ob das Filament reicht und wann der Druck fertig ist, und führt dich durch eine kurze Liste zum Abhaken. Im Tab „Tagebuch“ hältst du Einstellungen, Foto, Ergebnis und Notiz je Druck fest. Das Tagebuch liegt nur auf deinem PC, unter `%LocalAppData%\AshtaPrint\Tagebuch`.
-Der Assistent und die KI lesen nur mit und lösen am Drucker nichts aus. Im Tab „OctoPrint“ siehst du die normale OctoPrint-Oberfläche. Dort bedienst du den Drucker wie gewohnt selbst, auch mit „Drucken“ und „Abbruch“. Microsoft Defender SmartScreen ist in diesem Tab ausgeschaltet, Links nach außen öffnen sich in deinem normalen Browser.
+Der Assistent und die KI lesen nur mit und lösen am Drucker nichts aus. Die einzige Ausnahme ist [„Alles ausschalten …“](#alles-ausschalten), und das startest nur du. Im Tab „OctoPrint“ siehst du die normale OctoPrint-Oberfläche. Dort bedienst du den Drucker wie gewohnt selbst, auch mit „Drucken“ und „Abbruch“. Microsoft Defender SmartScreen ist in diesem Tab ausgeschaltet, Links nach außen öffnen sich in deinem normalen Browser.
 
 Im Tab „KI“ beurteilt Google Gemini auf Wunsch das Foto eines Testdrucks und schlägt genau eine Änderung vor.
 Dafür brauchst du einen [eigenen Schlüssel aus Google AI Studio](#eigenen-gemini-schlüssel-einrichten). Wählst du den passenden Druck aus der Liste vom Pi, kennt die KI auch deine Einstellungen. Gesendet wird erst auf Klick und nur, was die Vorschau zeigt.
@@ -81,6 +81,23 @@ Die Kamera muss H.264 oder JPG senden. Sendet sie H.265, zeigt **In VLC öffnen*
 ### Sicherheit
 
 Bei einer http-Adresse gehen Bild und je nach Kamera auch das Passwort unverschlüsselt durch dein Heimnetz. Nimm dafür kein Passwort, das du woanders verwendest.
+
+## Alles ausschalten
+
+Der Knopf **Alles ausschalten …** im Tab „Assistent“ schaltet der Reihe nach die Heizungen aus, wartet, bis die Düse unter 50 °C ist, fährt den Raspberry Pi herunter und schaltet danach Steckdosen aus. Läuft ein Druck, passiert nichts. Im Zweifel bleibt der Strom an, zum Beispiel wenn der Pi noch antwortet.
+
+**Rechte in OctoPrint:** Der Benutzer, mit dem AshtaPrint verbunden ist, braucht die Rechte „System“ (Pi herunterfahren) und „Steuerung“ (Heizungen aus). Administratoren haben beide.
+
+**Steckdosen:** Es gehen Steckdosen und Steckdosenleisten von Shelly ab der zweiten Generation (Plus, Pro, Gen3, Gen4), ganz ohne Cloud. Ohne Steckdose fährt AshtaPrint nur den Pi herunter.
+
+1. Gib der Shelly im Router eine feste Adresse.
+2. Klicke auf **Alles ausschalten …**, trage die Adresse ein, zum Beispiel `192.168.178.70`, und klicke auf **Steckdosen abfragen**.
+3. Hake die Dosen an, die ausgehen sollen. Wähle nie die Dose, an der dein PC, der Router oder ein WLAN-Verstärker hängt.
+4. Klicke auf **Jetzt ausschalten …**. Läuft gerade ein Druck, hake stattdessen **Nach dem laufenden Druck automatisch ausschalten** an.
+
+Der Haken gilt nur für den laufenden Druck. Der PC und AshtaPrint müssen bis zum Ende an bleiben, der PC schläft so lange nicht von selbst ein. Ist der Druck fertig, hast du noch 60 Sekunden, um es anzuhalten. Bricht der Druck ab oder meldet der Drucker einen Fehler, schaltet AshtaPrint nichts aus.
+
+Zum Einschalten benutzt du die Taste an der Steckdose oder die Shelly-Webseite.
 
 ## Aufbau und Bauen
 

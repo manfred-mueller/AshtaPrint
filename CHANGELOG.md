@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.11.0] - 2026-12-30
+
+### Features
+- **Alles ausschalten.** Der neue Knopf im Tab „Assistent“ schaltet die Heizungen aus, wartet, bis die Düse unter 50 °C ist, fährt den Raspberry Pi herunter und schaltet danach die gewählten Steckdosen aus. Auf Wunsch passiert das von selbst, wenn der laufende Druck fertig ist. Läuft ein Druck oder antwortet der Pi noch, bleibt der Strom an.
+- **Steckdosen von Shelly.** Es gehen Steckdosen und Leisten ab der zweiten Generation, bei Leisten jede Dose einzeln und ohne Cloud. Ohne Steckdose fährt AshtaPrint nur den Pi herunter. Der OctoPrint-Benutzer braucht dafür die Rechte „System“ und „Steuerung“.
+
 ## [0.10.0] - 2026-12-29
 
 ### Features

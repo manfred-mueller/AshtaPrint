@@ -40,6 +40,9 @@ internal sealed class Einstellungen
         return [.. KamerasImTab is { } wahl ? mitLivebild.Where(k => wahl.Contains(k.Id)) : mitLivebild.Take(2)];
     }
 
+    /// <summary>Shelly für „Alles ausschalten“. Leere Adresse: Es wird nur der Pi heruntergefahren.</summary>
+    public SteckdosenEinstellung Steckdosen { get; set; } = new();
+
     /// <summary>Aufbau der Datei. Fehlt die Angabe, stammt sie aus 0.5 oder früher.</summary>
     public int Stand { get; set; }
 
@@ -50,6 +53,7 @@ internal sealed class Einstellungen
     private static readonly byte[] KennungOctoPrint = Encoding.UTF8.GetBytes("AshtaPrint.OctoPrint.v1");
     private static readonly byte[] KennungKi = Encoding.UTF8.GetBytes("AshtaPrint.Ki.v1");
 
+    private static readonly byte[] KennungShelly = Encoding.UTF8.GetBytes("AshtaPrint.Shelly.v1");
     private static readonly byte[] KennungKamera = Encoding.UTF8.GetBytes("AshtaPrint.Kamera.v1");
 
     /// <summary>Wirft bei einer beschädigten Datei, statt sie stillschweigend zu ersetzen.</summary>
@@ -83,6 +87,10 @@ internal sealed class Einstellungen
     public string? Schluessel() => Oeffnen(SchluesselGeschuetzt, KennungOctoPrint);
     public string? KiSchluessel() => Oeffnen(KiSchluesselGeschuetzt, KennungKi);
 
+    public static string ShellySchuetzen(string klartext) => klartext.Length == 0 ? "" : Schuetzen(klartext, KennungShelly);
+    /// <summary>Null, wenn ein Passwort da ist, aber zu einem anderen Windows-Konto gehört.</summary>
+    public static string? ShellyOeffnen(string geschuetzt) => geschuetzt.Length == 0 ? "" : Oeffnen(geschuetzt, KennungShelly);
+
     public static string PasswortSchuetzen(string klartext) => klartext.Length == 0 ? "" : Schuetzen(klartext, KennungKamera);
     /// <summary>Null, wenn ein Passwort da ist, aber zu einem anderen Windows-Konto gehört.</summary>
     public static string? PasswortOeffnen(string geschuetzt) => geschuetzt.Length == 0 ? "" : Oeffnen(geschuetzt, KennungKamera);
@@ -100,4 +108,17 @@ internal sealed class Einstellungen
         }
         catch (Exception ex) when (ex is CryptographicException or FormatException) { return null; }
     }
+}
+
+/// <summary>Welche Dosen welcher Shelly „Alles ausschalten“ schaltet.</summary>
+internal sealed record SteckdosenEinstellung
+{
+    public string Adresse { get; init; } = "";
+    public string PasswortGeschuetzt { get; init; } = "";
+    /// <summary>Kennung des Geräts beim Einrichten. Vor dem Schalten wird sie verglichen.</summary>
+    public string Kennung { get; init; } = "";
+    public IReadOnlyList<int> Nummern { get; init; } = [];
+    /// <summary>Beschriftung für die Rückfrage, passend zu Nummern.</summary>
+    public IReadOnlyList<string> Namen { get; init; } = [];
+    [System.Text.Json.Serialization.JsonIgnore] public bool Schaltet => Adresse.Length > 0 && Nummern.Count > 0;
 }

@@ -34,8 +34,9 @@ public sealed record PiDatei(string Name, string Pfad, DateTimeOffset? Gedruckt,
 public sealed record Anfrage(string Token, string? BestaetigungsSeite);
 
 /// <summary>
-/// Liest Daten aus OctoPrint. Bewusst gibt es hier keine Methode, die druckt, heizt oder
-/// verfährt. Der einzige POST ist die Anfrage nach einem Anwendungsschlüssel.
+/// Liest Daten aus OctoPrint. Bewusst gibt es hier keine Methode, die druckt, aufheizt oder
+/// verfährt. Geschrieben wird nur an zwei Stellen: die Anfrage nach einem Anwendungsschlüssel, und für
+/// „Alles ausschalten“ die Heizungen auf 0 und das Herunterfahren. Die KI hat darauf keinen Zugriff.
 /// </summary>
 public sealed class OctoPrintClient : IDisposable
 {
@@ -43,6 +44,7 @@ public sealed class OctoPrintClient : IDisposable
     private readonly HttpClient _http;
     private readonly HttpClient _kamera;
     private readonly Uri _basis;
+    public Uri Basis => _basis;
 
     public OctoPrintClient(string adresse, string? schluessel = null, HttpMessageHandler? handler = null)
     {
@@ -269,6 +271,69 @@ public sealed class OctoPrintClient : IDisposable
         }
         throw new InvalidOperationException("Von der Kamera kam kein Bild. Versucht wurde:\n" + string.Join("\n", gruende));
     }
+
+    /// <summary>Druckzustand und alle Heizungen, für „Alles ausschalten“.</summary>
+    public async Task<Druckerlage> LageAsync(CancellationToken ct = default)
+    {
+        using var d = await JsonAsync("api/printer?exclude=sd", ct);
+        if (d is null) return new(false, false, []);
+        var f = Kind(Kind(d.RootElement, "state"), "flags");
+        bool An(string name) => Kind(f, name) is { ValueKind: JsonValueKind.True };
+        bool bereit = An("operational") && An("ready")
+            && !new[] { "printing", "paused", "pausing", "resuming", "cancelling", "finishing", "error", "closedOrError" }.Any(An);
+        var heizungen = Kind(d.RootElement, "temperature") is { ValueKind: JsonValueKind.Object } t
+            ? t.EnumerateObject().Where(h => h.Value.ValueKind == JsonValueKind.Object && h.Name != "history")
+                .Select(h => new Heizung(h.Name, Zahl(h.Value, "actual"), Zahl(h.Value, "target"))).ToList() : [];
+        return new(true, bereit, heizungen);
+    }
+
+    /// <summary>Setzt alle eingeschalteten Heizungen auf 0.</summary>
+    public async Task HeizungenAusAsync(IReadOnlyList<Heizung> heizungen, CancellationToken ct = default)
+    {
+        var an = heizungen.Where(h => h.Soll > 0).Select(h => h.Name).ToList();
+        var duesen = an.Where(n => n.StartsWith("tool")).ToDictionary(n => n, _ => 0);
+        if (duesen.Count > 0) await Setze("api/printer/tool", new { command = "target", targets = duesen });
+        if (an.Contains("bed")) await Setze("api/printer/bed", new { command = "target", target = 0 });
+        if (an.Contains("chamber")) await Setze("api/printer/chamber", new { command = "target", target = 0 });
+
+        async Task Setze(string pfad, object was)
+        {
+            // Mit fester Länge senden, ein Webserver vor OctoPrint kommt mit gestückelten Anfragen nicht immer zurecht.
+            using var inhalt = new StringContent(JsonSerializer.Serialize(was), System.Text.Encoding.UTF8, "application/json");
+            using var r = await _http.PostAsync(pfad, inhalt, ct);
+            if (r.StatusCode == HttpStatusCode.Forbidden)
+                throw new AusschaltenAngehalten("Zum Ausschalten der Heizungen fehlt in OctoPrint das Recht „Steuerung“ (Control). Es bleibt alles an.");
+            r.EnsureSuccessStatusCode();
+        }
+    }
+
+    /// <summary>Darf und kann dieser Zugang den Pi herunterfahren? Ändert nichts.</summary>
+    public async Task HerunterfahrenPruefenAsync(CancellationToken ct = default)
+    {
+        using var r = await _http.GetAsync("api/system/commands/core", ct);
+        if (r.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized) throw new AusschaltenAngehalten(RechtFehlt);
+        r.EnsureSuccessStatusCode();
+        using var d = JsonDocument.Parse(await r.Content.ReadAsStringAsync(ct));
+        if (d.RootElement.ValueKind != JsonValueKind.Array || !d.RootElement.EnumerateArray().Any(b => Text(b, "action") == "shutdown"))
+            throw new AusschaltenAngehalten("In OctoPrint ist kein Befehl zum Herunterfahren eingerichtet (Einstellungen, Server). Bei OctoPi ist er ab Werk da.");
+    }
+
+    /// <summary>Kehrt nur zurück, wenn OctoPrint den Befehl angenommen hat.</summary>
+    public async Task HerunterfahrenAsync(CancellationToken ct = default)
+    {
+        HttpResponseMessage r;
+        try { r = await _http.PostAsync("api/system/commands/core/shutdown", null, ct); }
+        catch (Exception ex) when (ex is HttpRequestException || (ex is OperationCanceledException && !ct.IsCancellationRequested))
+        { throw new AusschaltenAngehalten("OctoPrint hat das Herunterfahren nicht bestätigt. Die Steckdosen bleiben an.", ex); }
+        using (r)
+        {
+            if (r.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized) throw new AusschaltenAngehalten(RechtFehlt);
+            if (!r.IsSuccessStatusCode) throw new AusschaltenAngehalten($"OctoPrint konnte den Pi nicht herunterfahren (Fehler {(int)r.StatusCode}). Die Steckdosen bleiben an.");
+        }
+    }
+
+    private const string RechtFehlt = "Zum Herunterfahren fehlt in OctoPrint das Recht „System“. Gib es dem Benutzer, mit dem AshtaPrint verbunden ist: " +
+        "OctoPrint-Einstellungen, „Zugangsbeschränkung“ (Access Control), Benutzer bearbeiten. Zum Ausschalten der Heizungen braucht er außerdem „Steuerung“ (Control).";
 
     private async Task<JsonDocument?> JsonAsync(string pfad, CancellationToken ct)
     {

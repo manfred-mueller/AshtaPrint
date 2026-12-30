@@ -27,6 +27,7 @@ internal sealed class Hauptfenster : Form
     private readonly Button _vomPc = new() { Text = "Datei vom PC prüfen …", AutoSize = true };
     private readonly Button _vomPi = new() { Text = "Gewählte Datei in OctoPrint prüfen", AutoSize = true, Enabled = false };
     private readonly Button _startcheck = new() { Text = "Startcheck …", AutoSize = true };
+    private readonly Button _ausschalten = new() { Text = "Alles ausschalten …", AutoSize = true, Enabled = false };
     private readonly Label _dateiKopf = new() { AutoSize = true, Margin = new Padding(3, 8, 3, 8), Text = "Noch keine Datei geprüft. Du kannst eine G-Code-Datei auch hierher ziehen." };
     private readonly ListView _befunde = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.Nonclickable, MultiSelect = false };
     private readonly TextBox _erklaerung = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical };
@@ -43,6 +44,8 @@ internal sealed class Hauptfenster : Form
     private GcodeInfo? _info;
     private string _infoName = "";
     private bool _fragtGerade;
+    private bool _nachDruckAus, _ausschaltDialog;
+    private AusschaltenFenster? _ausschaltLauf;
 
     public Hauptfenster()
     {
@@ -81,6 +84,7 @@ internal sealed class Hauptfenster : Form
         };
         _vomPi.Click += async (_, _) => await PruefePiAsync();
         _startcheck.Click += async (_, _) => await StartcheckAsync();
+        _ausschalten.Click += (_, _) => Ausschalten();
         _erklaeren.Click += (_, _) => FehlerErklaeren();
         _eigener.Click += (_, _) => EigenerDrucker();
         _drucker.Click += (_, _) => DruckerWaehlen();
@@ -90,7 +94,13 @@ internal sealed class Hauptfenster : Form
         _startbild.Versuchen += (_, _) => JetztVersuchen();
         _takt.Tick += async (_, _) => await StatusAsync();
         Load += async (_, _) => await StartAsync();
-        FormClosing += (_, _) => Beenden();
+        FormClosing += (_, a) =>
+        {
+            if (a.CloseReason == CloseReason.UserClosing && WartetAufAusschalten() && MessageBox.Show(this,
+                "AshtaPrint soll noch ausschalten. Wenn du es jetzt beendest, passiert das nicht mehr. Trotzdem beenden?",
+                Program.Titel, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) { a.Cancel = true; return; }
+            Beenden();
+        };
     }
 
     private MenuStrip BaueMenue()
@@ -127,7 +137,7 @@ internal sealed class Hauptfenster : Form
         t.Controls.Add(Zeile(Text("OctoPrint-Adresse:"), _adresse, _verbinden, _erklaeren), 0, 0);
         t.Controls.Add(_status, 0, 1);
         t.Controls.Add(Zeile(Text("Drucker:"), _drucker, _eigener, Text("Filament:"), _filament), 0, 2);
-        t.Controls.Add(Zeile(_vomPc, _vomPi, _startcheck), 0, 3);
+        t.Controls.Add(Zeile(_vomPc, _vomPi, _startcheck, _ausschalten), 0, 3);
         t.Controls.Add(_dateiKopf, 0, 4);
         t.Controls.Add(_befunde, 0, 5);
         t.Controls.Add(_erklaerung, 0, 6);
@@ -203,6 +213,69 @@ internal sealed class Hauptfenster : Form
             if (d.SpuleGramm != _e.SpuleGramm) { _e.SpuleGramm = d.SpuleGramm; Speichern(); }
         }
         finally { if (!IsDisposed) _startcheck.Enabled = true; }
+    }
+
+    private bool WartetAufAusschalten() => _nachDruckAus || _ausschaltLauf is { IsDisposed: false, Laeuft: true };
+
+    private void Ausschalten()
+    {
+        if (_client is null) return;
+        if (_ausschaltLauf is { IsDisposed: false } offen) { offen.Activate(); return; }
+        using var d = new AusschaltenDialog(_e.Steckdosen, Druckende.KannBeobachtetWerden(_letzter), _nachDruckAus, async (s, ct) =>
+        {
+            var (ablauf, shelly) = await AblaufAsync(s, ct);
+            using (shelly) await ablauf.VorpruefenAsync(ct);
+        });
+        // Endet der Druck, während der Dialog offen ist, geht es erst nach dem Schließen weiter.
+        _ausschaltDialog = true;
+        try { d.ShowDialog(this); }
+        finally { _ausschaltDialog = false; }
+        if (d.Ergebnis != _e.Steckdosen) { _e.Steckdosen = d.Ergebnis; Speichern(); }
+        NachDruckAus(d.NachDruck && !d.Jetzt);
+        if (d.Jetzt) AusschaltenStarten(nachDruck: false);
+    }
+
+    private void NachDruckAus(bool an)
+    {
+        _nachDruckAus = an;
+        _ausschalten.Text = an ? "Schaltet nach dem Druck aus …" : "Alles ausschalten …";
+        Wachhalten.Setze(an);
+    }
+
+    private void AusschaltenStarten(bool nachDruck)
+    {
+        // Nach einem Druck muss die Temperatur bekannt sein. Von Hand entscheidet der Mensch.
+        bool ohneDrucker = !nachDruck && _letzter is { Duese: null };
+        if (ohneDrucker && MessageBox.Show(this, "OctoPrint ist nicht mit dem Drucker verbunden, die Temperatur der Düse ist deshalb unbekannt. Ist der Drucker sicher kalt?",
+            Program.Titel, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        Wachhalten.Setze(true);
+        _ausschaltLauf = new AusschaltenFenster(ct => AblaufAsync(_e.Steckdosen, ct), nachDruck, ohneDrucker, _ende.Token);
+        _ausschaltLauf.Beendet += () => Wachhalten.Setze(_nachDruckAus);
+        _ausschaltLauf.StartPosition = FormStartPosition.Manual;   // CenterParent wirkt nur bei ShowDialog
+        _ausschaltLauf.Location = new Point(Left + (Width - _ausschaltLauf.Width) / 2, Top + (Height - _ausschaltLauf.Height) / 2);
+        _ausschaltLauf.Show(this);
+    }
+
+    private async Task<(Ausschalter Ablauf, IDisposable? Shelly)> AblaufAsync(SteckdosenEinstellung s, CancellationToken ct)
+    {
+        var pi = _client ?? throw new InvalidOperationException("AshtaPrint ist nicht mit OctoPrint verbunden.");
+        var lebt = await Ausschalter.LebenszeichenAsync(pi.Basis, ct);
+        if (!s.Schaltet) return (new Ausschalter(pi, null, "", [], lebt), null);
+        var passwort = Einstellungen.ShellyOeffnen(s.PasswortGeschuetzt)
+            ?? throw new InvalidOperationException("Das Passwort der Shelly lässt sich nicht lesen. Trag es bitte neu ein.");
+        var shelly = new Shelly(s.Adresse, passwort);
+        return (new Ausschalter(pi, shelly, s.Kennung, s.Nummern, lebt), shelly);
+    }
+
+    /// <summary>Bei jeder Statusabfrage, solange der Haken „Nach dem laufenden Druck“ gesetzt ist.</summary>
+    private void DruckendePruefen(DruckStatus s)
+    {
+        if (!_nachDruckAus || _ausschaltDialog || Druckende.Von(s) is var lage && lage == Druckende.Lage.Laeuft) return;
+        NachDruckAus(false);
+        // Erst nach der Statusabfrage, damit ein offenes Fenster sie nicht aufhält.
+        if (lage == Druckende.Lage.Fertig) BeginInvoke(() => AusschaltenStarten(nachDruck: true));
+        else BeginInvoke(() => MessageBox.Show(this, "Der Druck ist nicht normal zu Ende gegangen. AshtaPrint hat deshalb nichts ausgeschaltet.",
+            Program.Titel, MessageBoxButtons.OK, MessageBoxIcon.Information));
     }
 
     private void FehlerErklaeren()
@@ -379,6 +452,7 @@ internal sealed class Hauptfenster : Form
             var neu = new OctoPrintClient(adresse, schluessel);
             _client?.Dispose();
             _client = neu;
+            _ausschalten.Enabled = true;
         }
         catch (ArgumentException ex) { _status.Text = ex.Message; return; }
         _takt.Start();
@@ -401,6 +475,7 @@ internal sealed class Hauptfenster : Form
             if (!string.IsNullOrEmpty(s.Fehler)) text += $"\nFehler: {s.Fehler}\n„Fehler erklären“ sagt dir, was das bedeutet.";
             _status.Text = text;
             _vomPi.Enabled = s.DateiPfad is not null && s.DateiOrt == "local";
+            DruckendePruefen(s);
         }
         catch (Exception ex)
         {
