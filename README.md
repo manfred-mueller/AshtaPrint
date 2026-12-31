@@ -40,6 +40,8 @@ Beim ersten Start zeigt die **Einrichtungshilfe**, ob Cura und OctoPrint bereit 
 2. Klicke auf **Datei vom PC prüfen …** oder ziehe eine G-Code-Datei in das Fenster. Hast du in OctoPrint schon eine Datei gewählt, nimm **Gewählte Datei in OctoPrint prüfen**.
 3. Klicke auf ein Ergebnis in der Liste. Darunter steht, was es bedeutet.
 
+Mit einem Doppelklick auf eine `.gcode`-Datei geht es noch schneller. Das Setup bietet dafür einen Haken an. Öffnet Windows danach weiter ein anderes Programm, hilft **Datei > G-Code-Dateien immer mit AshtaPrint öffnen …**.
+
 **Vor einem langen Druck**
 
 1. Prüfe die Datei wie oben und klicke auf **Startcheck …**.
@@ -53,7 +55,7 @@ Beim ersten Start zeigt die **Einrichtungshilfe**, ob Cura und OctoPrint bereit 
 
 ## Hochladen und drucken
 
-Hast du eine Datei vom PC geprüft, schickt **Hochladen** sie zu OctoPrint. **Hochladen und drucken …** startet danach auch den Druck. Vorher fragt AshtaPrint nach, ob das Bett leer und das Filament eingelegt ist. Der Knopf geht nur, wenn der Drucker bereit ist.
+Hast du eine Datei vom PC geprüft, schickt **Hochladen** sie zu OctoPrint. **Hochladen und drucken …** startet danach auch den Druck. Vorher fragt AshtaPrint nach, ob das Bett leer und das Filament eingelegt ist. Der Knopf geht nur, wenn der Drucker bereit ist. Ist der Druck gestartet, wechselt AshtaPrint in den Tab „OctoPrint“.
 
 Liegt die Datei schon auf dem Pi, heißen die Knöpfe „Hochgeladen“ und **Drucken …**. So lädst du während eines Drucks schon die nächste Datei hoch und startest sie später. Wurde sie auf dem Pi gelöscht oder ersetzt, startet AshtaPrint sie nicht.
 

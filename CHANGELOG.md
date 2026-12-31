@@ -4,6 +4,7 @@
 
 ### Features
 - **Mit Cura verbinden.** Die mitgelieferte Erweiterung bringt den Knopf „Mit AshtaPrint prüfen“ in Cura. Er übergibt die fertige Druckdatei, und AshtaPrint prüft sie sofort. Die Einrichtung steht unter „Datei > Mit Cura verbinden …“.
+- **G-Code-Dateien per Doppelklick.** Das Setup verknüpft `.gcode` und `.gco` auf Wunsch mit AshtaPrint, das sie dann gleich prüft. Öffnet schon ein anderes Programm diese Dateien, ist der Haken nicht gesetzt.
 - **Einrichtungshilfe.** Fehlt Cura, die Erweiterung darin oder die Verbindung zu OctoPrint, hilft beim Start ein Fenster weiter. Auf Klick installiert es Cura mit WinGet oder öffnet eine Anleitung für OctoPrint. Es lässt sich abschalten und steht jederzeit unter „Hilfe“.
 - **Hochladen und drucken.** Eine geprüfte Datei vom PC geht mit einem Klick zu OctoPrint. „Hochladen und drucken …“ startet auch den Druck, aber erst nach einer Rückfrage. Hochgeladen wird genau die Datei, die geprüft wurde. Liegt sie schon auf dem Pi, startet „Drucken …“ sie ohne erneutes Hochladen.
 

@@ -54,7 +54,7 @@ internal sealed class Hauptfenster : Form
     private bool _laedtHoch;
     private int _pruefLauf;
     private readonly TabControl _tabs;
-    private readonly TabPage _tabAssistent;
+    private readonly TabPage _tabWeb, _tabAssistent;
     private readonly string? _startDatei;
     private bool _fragtGerade;
     private bool _nachDruckAus, _ausschaltDialog;
@@ -72,7 +72,7 @@ internal sealed class Hauptfenster : Form
         StartPosition = FormStartPosition.CenterScreen;
 
         var tabs = _tabs = new TabControl { Dock = DockStyle.Fill };
-        var tabWeb = new TabPage("OctoPrint");
+        var tabWeb = _tabWeb = new TabPage("OctoPrint");
         tabWeb.Controls.Add(_web);
         tabWeb.Controls.Add(_startbild);
         _startbild.Zeige(SucheText);
@@ -127,6 +127,12 @@ internal sealed class Hauptfenster : Form
             using var d = new CuraDialog();
             d.ShowDialog(this);
         });
+        // Windows lässt Programme die Standard-App nicht selbst ändern, sobald jemand eine gewählt hat. Es öffnet aber die passende Seite.
+        var standard = new ToolStripMenuItem("&G-Code-Dateien immer mit AshtaPrint öffnen …", null, (_, _) =>
+        {
+            try { Process.Start(new ProcessStartInfo("ms-settings:defaultapps?registeredAppMachine=" + Program.Titel) { UseShellExecute = true })?.Dispose(); }
+            catch (System.ComponentModel.Win32Exception ex) { Fehler("Die Windows-Einstellungen ließen sich nicht öffnen.", ex); }
+        });
         var beenden = new ToolStripMenuItem("&Beenden", null, (_, _) => Close()) { ShortcutKeyDisplayString = "Alt+F4" };
         var ueber = new ToolStripMenuItem($"&Über {Program.Titel} …", null, (_, _) =>
         {
@@ -134,7 +140,7 @@ internal sealed class Hauptfenster : Form
             d.ShowDialog(this);
         });
         var m = new MenuStrip { Font = Font };
-        m.Items.Add(new ToolStripMenuItem("&Datei", null, cura, new ToolStripSeparator(), beenden));
+        m.Items.Add(new ToolStripMenuItem("&Datei", null, cura, standard, new ToolStripSeparator(), beenden));
         var fehler = new ToolStripMenuItem("&Fehler erklären …", null, (_, _) => FehlerErklaeren());
         var einrichtung = new ToolStripMenuItem("&Einrichtungshilfe …", null, (_, _) => EinrichtungZeigen());
         m.Items.Add(new ToolStripMenuItem("&Hilfe", null, einrichtung, fehler, new ToolStripSeparator(), ueber));
@@ -259,7 +265,9 @@ internal sealed class Hauptfenster : Form
             if (drucken && _aufPi is { } da)
             {
                 await c.DruckenAsync(da, _ende.Token);
-                if (!IsDisposed) _hochStand.Text = "Der Druck startet.";
+                if (IsDisposed) return;
+                _hochStand.Text = "Der Druck startet.";
+                NachDruckstart();
                 return;
             }
 
@@ -283,7 +291,8 @@ internal sealed class Hauptfenster : Form
             if (IsDisposed) return;
             if (datei == _pcDatei && c == _client && stand?.Groesse == datei.Laenge) _aufPi = stand;
             _hochStand.Text = (datei == _pcDatei ? "" : $"„{name}“: ") + (fertig.DruckGestartet ? "Hochgeladen, der Druck startet." : "Hochgeladen, liegt jetzt in OctoPrint.");
-            if (drucken && !fertig.DruckGestartet)
+            if (fertig.DruckGestartet) NachDruckstart();
+            else if (drucken)
                 MessageBox.Show(this, "Die Datei liegt in OctoPrint, der Druck wurde aber nicht gestartet. Entweder ist der Drucker nicht bereit, " +
                     "oder dem Benutzer von AshtaPrint fehlt in OctoPrint das Recht „Print“ (Drucken).", Program.Titel, MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
@@ -301,6 +310,9 @@ internal sealed class Hauptfenster : Form
             _laedtHoch = false;
             if (!IsDisposed) { HochladenZeigen(); _ = StatusAsync(); }
         }
+
+        // Dort lässt sich der Druck verfolgen und anhalten. Kam inzwischen die nächste Datei, bleibt deren Ergebnis stehen.
+        void NachDruckstart() { if (datei == _pcDatei) _tabs.SelectedTab = _tabWeb; }
     }
 
     // Ein „&“ im Namen wäre sonst ein Tastenkürzel.
