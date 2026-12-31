@@ -19,6 +19,8 @@
 
     Die Version steht nur an einer Stelle: <Version> in App\App.csproj.
     Das Setup-Skript uebernimmt sie, CHANGELOG.md braucht einen Abschnitt dazu.
+    Die Buildnummer zaehlt von selbst die Commits. Sie steht unter "Ueber AshtaPrint"
+    und in der Dateiversion, aber nicht im Tag, im Namen des Setups oder bei WinGet.
 
     Zuerst holt das Skript selbst den neuesten Stand von GitHub (git pull).
     Klappt das nicht, bricht es ab. Ohne Netz oder fuer einen aelteren Stand: -NoPull
@@ -208,9 +210,11 @@ Write-Host "`nBaue das Programm..." -ForegroundColor Cyan
 Invoke-Tool { dotnet publish App -c Release -o ausgabe\publish } 'dotnet publish ist fehlgeschlagen'
 
 $exeVersion = "$((Get-Item $exe).VersionInfo.FileVersion)"
-if (-not $exeVersion.StartsWith($version)) {
+if (-not $exeVersion.StartsWith("$version.")) {
     throw "Die gebaute Exe meldet Version '$exeVersion', erwartet wurde $version."
 }
+$build = $exeVersion.Split('.')[-1]
+Write-Host "Build:   $build" -ForegroundColor Cyan
 
 Write-Host "`nBaue das Setup..." -ForegroundColor Cyan
 $isccArgs = @("/DMyAppVersion=$version")
@@ -226,7 +230,7 @@ Invoke-Tool { iscc @isccArgs 'Installer\InstallScript.iss' } 'iscc ist fehlgesch
 if (-not (Test-Path $setup)) { throw "iscc lief durch, aber das Setup fehlt: $setup" }
 
 $size = [math]::Round((Get-Item $setup).Length / 1MB, 1)
-Write-Host "`nSetup erstellt: $setup ($size MB)" -ForegroundColor Green
+Write-Host "`nSetup erstellt: $setup ($size MB), Version $version (Build $build)" -ForegroundColor Green
 
 if ($DryRun) {
     Write-Host '-DryRun: Release wird nicht angelegt.' -ForegroundColor Yellow

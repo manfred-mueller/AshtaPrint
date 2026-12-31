@@ -18,7 +18,9 @@
 #if !FileExists(AddBackslash(SourcePath) + "..\ausgabe\publish\go2rtc\go2rtc.exe")
   #error go2rtc.exe fehlt, ohne sie geht das Livebild nicht.
 #endif
-#if GetVersionNumbersString(AddBackslash(SourcePath) + MyAppExeSource) != MyAppVersion + ".0"
+; Die vierte Stelle ist die Buildnummer, sie steht nur in den Dateiversionen.
+#define MyAppFileVersion GetVersionNumbersString(AddBackslash(SourcePath) + MyAppExeSource)
+#if Pos(MyAppVersion + ".", MyAppFileVersion) != 1
   #error Version der Exe passt nicht zu MyAppVersion.
 #endif
 
@@ -37,7 +39,7 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}/releases
-VersionInfoVersion={#MyAppVersion}
+VersionInfoVersion={#MyAppFileVersion}
 DefaultDirName={autopf}\{#MyAppName}
 DisableDirPage=yes
 DisableProgramGroupPage=yes

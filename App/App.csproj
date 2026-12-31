@@ -29,6 +29,18 @@
     <ProjectReference Include="../Kern/Kern.csproj" />
   </ItemGroup>
 
+  <!-- Buildnummer: Zahl der Commits, steigt also mit jedem Stand von selbst. Sie steht nur in der Dateiversion (0.12.0.60)
+       und unter „Über AshtaPrint“. Release, Setup-Name und WinGet nehmen die reine Version. Ohne Git ist sie 0. -->
+  <Target Name="Buildnummer" BeforeTargets="GetAssemblyVersion">
+    <Exec Command="git rev-list --count HEAD" WorkingDirectory="$(MSBuildProjectDirectory)" ConsoleToMSBuild="true" StandardOutputImportance="low" StandardErrorImportance="low" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="Buildnummer" />
+    </Exec>
+    <PropertyGroup>
+      <Buildnummer Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(Buildnummer)', '^[0-9]+$'))">0</Buildnummer>
+      <FileVersion>$(Version).$(Buildnummer)</FileVersion>
+    </PropertyGroup>
+  </Target>
+
   <!-- go2rtc für das Livebild: unverändert vom Hersteller, beim ersten Bauen geholt und anhand der Prüfsumme geprüft.
        Liegt als eigenes Programm neben AshtaPrint.exe, nicht darin. -->
   <PropertyGroup>

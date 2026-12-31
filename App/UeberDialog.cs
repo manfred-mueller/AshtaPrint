@@ -20,7 +20,7 @@ internal sealed class UeberDialog : Form
         var t = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Margin = new Padding(0) };
         t.Controls.Add(titel);
         // Hinter einem Pluszeichen steht nur die Kennung des Quellcode-Stands.
-        t.Controls.Add(Absatz("Version " + Application.ProductVersion.Split('+')[0], 0));
+        t.Controls.Add(Absatz("Version " + Fassung(), 0));
         t.Controls.Add(Absatz("© 2026 Manfred Mueller\nLizenziert unter der GNU General Public License, Version 2.", 10));
         t.Controls.Add(Verweis("Webseite", "https://manfred-mueller.org/AshtaPrint/"));
         t.Controls.Add(Verweis("Quellcode auf GitHub", "https://github.com/manfred-mueller/AshtaPrint"));
@@ -52,5 +52,13 @@ internal sealed class UeberDialog : Form
             l.LinkClicked += (_, _) => oeffnen(ziel);
             return l;
         }
+    }
+
+    /// <summary>„0.12.0 (Build 60)“. Die Buildnummer ist die letzte Stelle der Dateiversion, siehe App.csproj.</summary>
+    private static string Fassung()
+    {
+        var datei = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyFileVersionAttribute>(typeof(UeberDialog).Assembly)?.Version;
+        var version = Application.ProductVersion.Split('+')[0];
+        return Version.TryParse(datei, out var v) && v.Revision > 0 ? $"{version} (Build {v.Revision})" : version;
     }
 }
