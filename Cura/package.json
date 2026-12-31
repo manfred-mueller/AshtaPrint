@@ -3,7 +3,7 @@
     "package_type": "plugin",
     "display_name": "AshtaPrint",
     "description": "Übergibt die fertige Druckdatei an AshtaPrint, das sie vor dem Druck prüft. / Hands the sliced G-code to AshtaPrint, which checks it before printing.",
-    "package_version": "1.0.0",
+    "package_version": "1.0.1",
     "sdk_version": 8,
     "sdk_version_semver": "8.0.0",
     "website": "https://github.com/manfred-mueller/AshtaPrint",

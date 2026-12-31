@@ -27,7 +27,6 @@ KEEP_SECONDS = 2 * 24 * 3600
 _TEXTS = {
     "de": {
         "button": "Mit AshtaPrint prüfen",
-        "tooltip": "Übergibt die Druckdatei an AshtaPrint und prüft sie dort",
         "writing": "Übergebe die Druckdatei an AshtaPrint …",
         "failed": "Die Übergabe an AshtaPrint hat nicht geklappt: {0}",
         "missing": "AshtaPrint wurde auf diesem PC nicht gefunden. Installiere es bitte und versuche es noch einmal.",
@@ -35,7 +34,6 @@ _TEXTS = {
     },
     "en": {
         "button": "Check with AshtaPrint",
-        "tooltip": "Hands the print file to AshtaPrint and checks it there",
         "writing": "Handing the print file to AshtaPrint …",
         "failed": "Handing the file to AshtaPrint failed: {0}",
         "missing": "AshtaPrint was not found on this PC. Please install it and try again.",
@@ -104,7 +102,7 @@ class AshtaPrintOutputDevice(OutputDevice):
         super().__init__("ashtaprint")
         self.setName("AshtaPrint")
         self.setShortDescription(text("button"))
-        self.setDescription(text("tooltip"))
+        self.setDescription(text("button"))  # Cura shows this one in the menu next to the blue button.
         self.setIconName("save")
         # Ahead of "Save to Disk", but behind a connected printer such as OctoPrint.
         self.setPriority(1)
