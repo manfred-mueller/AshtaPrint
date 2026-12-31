@@ -59,6 +59,8 @@ Hast du eine Datei vom PC geprüft, schickt **Hochladen** sie zu OctoPrint. **Ho
 
 Liegt die Datei schon auf dem Pi, heißen die Knöpfe „Hochgeladen“ und **Drucken …**. So lädst du während eines Drucks schon die nächste Datei hoch und startest sie später. Wurde sie auf dem Pi gelöscht oder ersetzt, startet AshtaPrint sie nicht.
 
+Während des Drucks steht oben, wann er fertig sein soll, nach OctoPrint und nach Cura. OctoPrint schätzt anfangs oft daneben und wird mit der Zeit genauer. Cura rechnet das Aufheizen nicht mit, echte Drucker brauchen deshalb meist etwas länger.
+
 **Rechte in OctoPrint:** Der Benutzer, mit dem AshtaPrint verbunden ist, braucht das Recht „File Upload“, zum Drucken auch „Print“ und „File Select“ und zum Überschreiben „File Delete“. Administratoren haben alle.
 
 ## Mit Cura verbinden

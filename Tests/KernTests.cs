@@ -99,6 +99,32 @@ public class ClientTests
         Assert.All(h.Anfragen, r => Assert.Equal("Bearer geheim", r.Headers.Authorization!.ToString()));
     }
 
+    static DruckStatus Laeuft(double? rest, double? gedruckt, string zustand = "Printing") => new(zustand, 215, 215, 60, 60, "a.gcode", "local", "a.gcode", 44,
+        rest is { } r ? TimeSpan.FromMinutes(r) : null, null, gedruckt is { } g ? TimeSpan.FromMinutes(g) : null);
+
+    [Fact]
+    public void Fertigzeit_nach_OctoPrint_und_Cura()
+    {
+        var jetzt = new DateTime(2026, 12, 31, 15, 23, 0);
+        var cura = TimeSpan.FromMinutes(451);
+        Assert.Equal("Fertig gegen 21:35 Uhr laut OctoPrint, gegen 18:07 Uhr laut Cura", Regeln.Fertigzeit(Laeuft(372, 287), cura, jetzt));
+        Assert.Equal("Fertig gegen 21:35 Uhr laut OctoPrint", Regeln.Fertigzeit(Laeuft(372, 287), null, jetzt));
+        Assert.Equal("Fertig gegen 18:07 Uhr laut Cura", Regeln.Fertigzeit(Laeuft(null, 287), cura, jetzt));
+        Assert.Equal("Fertig gegen 15:33 Uhr laut OctoPrint, die Vorhersage von Cura ist schon vorbei", Regeln.Fertigzeit(Laeuft(10, 460), cura, jetzt));
+        Assert.Equal("Fertig morgen gegen 01:23 Uhr laut OctoPrint", Regeln.Fertigzeit(Laeuft(600, 1), null, jetzt));
+        Assert.Null(Regeln.Fertigzeit(Laeuft(372, 287, "Paused"), cura, jetzt));
+    }
+
+    [Fact]
+    public async Task Vorhersage_holt_nur_den_Anfang_der_Datei()
+    {
+        var h = new Fake(r => r.RequestUri!.AbsolutePath.StartsWith("/api/") ? J("""{"refs":{"download":"http://octopi.local/downloads/files/local/a.gcode"}}""")
+            : new(HttpStatusCode.PartialContent) { Content = new StringContent(";FLAVOR:Marlin\n;TIME:27060\nG28\n") });
+        using var c = new OctoPrintClient("octopi.local", "k", h);
+        Assert.Equal(TimeSpan.FromSeconds(27060), await c.VorhersageAsync("a.gcode"));
+        Assert.Equal("bytes=0-8191", h.Anfragen[^1].Headers.Range!.ToString());
+    }
+
     [Fact]
     public async Task Getrennter_Drucker_ist_kein_Fehler()
     {

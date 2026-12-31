@@ -53,6 +53,8 @@ internal sealed class Hauptfenster : Form
     private PiStand? _aufPi;
     private bool _laedtHoch;
     private int _pruefLauf;
+    /// <summary>Druckzeit laut Slicer für die Datei, die gerade gedruckt wird.</summary>
+    private (string? Pfad, TimeSpan? Zeit, int Versuche) _vorhersage;
     private readonly TabControl _tabs;
     private readonly TabPage _tabWeb, _tabAssistent;
     private readonly string? _startDatei;
@@ -608,6 +610,16 @@ internal sealed class Hauptfenster : Form
         await StatusAsync();
     }
 
+    private async Task VorhersageHolenAsync(OctoPrintClient c, DruckStatus s)
+    {
+        // Nach dem Druck vergessen: Unter demselben Namen kann danach eine andere Datei liegen.
+        if (s.Zustand is not ("Printing" or "Pausing" or "Paused" or "Resuming") || s is not { DateiOrt: "local", DateiPfad: { } pfad }) { _vorhersage = default; return; }
+        if (_vorhersage.Pfad != pfad) _vorhersage = (pfad, null, 0);
+        if (_vorhersage.Versuche >= 3) return;
+        try { _vorhersage = (pfad, await c.VorhersageAsync(pfad, _ende.Token), 3); }
+        catch (Exception ex) when (ex is not OperationCanceledException || !_ende.IsCancellationRequested) { _vorhersage.Versuche++; }   // Dann eben ohne.
+    }
+
     private async Task StatusAsync()
     {
         if (_client is not { } c || _fragtGerade) return;
@@ -617,10 +629,14 @@ internal sealed class Hauptfenster : Form
             var s = await c.StatusAsync(_ende.Token);
             if (IsDisposed || c != _client) return;
             _letzter = s;
+            await VorhersageHolenAsync(c, s);
+            if (IsDisposed || c != _client) return;
             static string Grad(double? ist, double? soll) => ist is null ? "–" : $"{ist:0} / {soll ?? 0:0} °C";
             var text = $"{s.ZustandDeutsch}   |   Düse {Grad(s.Duese, s.DueseSoll)}   |   Bett {Grad(s.Bett, s.BettSoll)}";
-            if (s.Datei is not null) text += $"   |   {s.Datei}";
+            // Eigene Zeile mit Beschriftung, sonst wirkt die Restzeit wie eine Angabe zur geprüften Datei darunter.
+            if (s.Datei is not null) text += (s.Zustand is "Starting" or "Printing" or "Pausing" or "Paused" or "Resuming" or "Finishing" or "Cancelling" ? "\nLäuft gerade: " : "\nIn OctoPrint gewählt: ") + s.Datei;
             if (s.Prozent is > 0 and < 100) text += $"   |   {s.Prozent:0} %, Rest {Regeln.Zeit(s.Rest)}";
+            if (Regeln.Fertigzeit(s, _vorhersage.Zeit, DateTime.Now) is { } fertig) text += "\n" + fertig;
             if (!string.IsNullOrEmpty(s.Fehler)) text += $"\nFehler: {s.Fehler}\n„Fehler erklären“ sagt dir, was das bedeutet.";
             _status.Text = text;
             _vomPi.Enabled = s.DateiPfad is not null && s.DateiOrt == "local";
@@ -676,7 +692,7 @@ internal sealed class Hauptfenster : Form
     private void ZeigeBefunde()
     {
         if (_info is not { } g || _filament.SelectedItem is not Filament f) return;
-        _dateiKopf.Text = $"{_infoName}: {Regeln.Zeit(g.Druckzeit)}, {g.FilamentMeter?.ToString("0.0") ?? "?"} m Filament, " +
+        _dateiKopf.Text = $"Geprüfte Datei: {_infoName}   |   Druckzeit {Regeln.Zeit(g.Druckzeit)}, {g.FilamentMeter?.ToString("0.0") ?? "?"} m Filament, " +
                           $"Schichthöhe {g.Schichthoehe?.ToString("0.##") ?? "?"} mm, {g.Schichten?.ToString() ?? "?"} Schichten";
         _befunde.BeginUpdate();
         _befunde.Items.Clear();
