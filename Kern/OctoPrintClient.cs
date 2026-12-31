@@ -33,6 +33,12 @@ public sealed record PiDatei(string Name, string Pfad, DateTimeOffset? Gedruckt,
 /// <summary>So hat OctoPrint die Datei abgelegt. Der Name kann vom Original abweichen.</summary>
 public sealed record Hochgeladen(string Name, bool DruckGestartet);
 
+/// <summary>Größe und Änderungszeit einer Datei auf dem Pi. Daran ist zu erkennen, ob es noch dieselbe ist.</summary>
+public sealed record PiStand(string Pfad, long Groesse, long Geaendert);
+
+/// <summary>Die hochgeladene Datei fehlt auf dem Pi oder wurde dort ersetzt.</summary>
+public sealed class DateiVeraendert(string pfad) : Exception($"„{pfad}“ wurde auf dem Pi gelöscht oder ersetzt. Bitte lade die Datei noch einmal hoch.");
+
 /// <summary>Antwort auf eine Verbindungsanfrage: Diese Seite öffnet der Benutzer und bestätigt dort.</summary>
 public sealed record Anfrage(string Token, string? BestaetigungsSeite);
 
@@ -291,6 +297,44 @@ public sealed class OctoPrintClient : IDisposable
             form.Add(c);
         }
     }
+
+    /// <summary>Null, wenn es die Datei nicht gibt oder OctoPrint Größe und Zeit nicht nennt.</summary>
+    public async Task<PiStand?> StandAsync(string pfad, CancellationToken ct = default)
+    {
+        using var r = await _http.GetAsync(DateiAdresse(pfad), ct);
+        if (r.StatusCode == HttpStatusCode.NotFound) return null;
+        Pruefen(r);
+        using var d = JsonDocument.Parse(await r.Content.ReadAsStringAsync(ct));
+        return Zahl(d.RootElement, "size") is { } g && Zahl(d.RootElement, "date") is { } z ? new(pfad, (long)g, (long)z) : null;
+    }
+
+    /// <summary>Druckt eine Datei, die schon auf dem Pi liegt, aber nur, wenn es noch dieselbe ist.</summary>
+    public async Task DruckenAsync(PiStand datei, CancellationToken ct = default)
+    {
+        if (await StandAsync(datei.Pfad, ct) != datei) throw new DateiVeraendert(datei.Pfad);
+        using var inhalt = new StringContent("""{"command":"select","print":true}""", System.Text.Encoding.UTF8, "application/json");
+        HttpResponseMessage r;
+        try { r = await _http.PostAsync(DateiAdresse(datei.Pfad), inhalt, ct); }
+        catch (Exception ex) when (ex is HttpRequestException || (ex is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            throw new InvalidOperationException("OctoPrint hat nicht geantwortet. Ob der Druck gestartet ist, weiß AshtaPrint nicht. Sieh bitte in OctoPrint nach.", ex);
+        }
+        using (r)
+        {
+            switch (r.StatusCode)
+            {
+                case HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden:
+                    throw new UnauthorizedAccessException("OctoPrint lehnt den Druck ab. Dem Benutzer, mit dem AshtaPrint verbunden ist, fehlt das Recht „Print“ (Drucken) oder „File Select“ (Datei auswählen).");
+                case HttpStatusCode.NotFound:
+                    throw new DateiVeraendert(datei.Pfad);
+                case HttpStatusCode.Conflict:
+                    throw new InvalidOperationException("Der Drucker ist nicht bereit, oder es läuft schon ein Druck.");
+            }
+            if (!r.IsSuccessStatusCode) throw new InvalidOperationException($"OctoPrint hat den Druck nicht gestartet (Fehler {(int)r.StatusCode}).");
+        }
+    }
+
+    private static string DateiAdresse(string pfad) => "api/files/local/" + string.Join('/', pfad.Split('/').Select(Uri.EscapeDataString));
 
     /// <summary>Adressen und Drehung der Kamera aus den Einstellungen von OctoPrint.</summary>
     public async Task<Kamera> KameraAsync(CancellationToken ct = default)

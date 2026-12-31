@@ -86,4 +86,40 @@ public class HochladenTests
         using var c = new OctoPrintClient("octopi.local", "k", new Fake(_ => J("""{"files":[{"type":"machinecode","name":"Benchy_1.gcode","display":"Benchy 1.gcode","path":"Benchy_1.gcode"}]}""", HttpStatusCode.OK)));
         Assert.Equal(da, await c.GibtEsSchonAsync(name));
     }
+
+    static HttpResponseMessage Pi(HttpRequestMessage r, long datum, HttpStatusCode druck) => r.Method == HttpMethod.Get
+        ? J($$"""{"name":"Öse 1.gcode","size":9,"date":{{datum}} }""", HttpStatusCode.OK) : new(druck);
+    static readonly PiStand Stand = new("Öse 1.gcode", 9, 1700000000);
+
+    [Fact]
+    public async Task Datei_auf_dem_Pi_drucken()
+    {
+        var h = new Fake(r => Pi(r, 1700000000, HttpStatusCode.NoContent));
+        using var c = new OctoPrintClient("octopi.local", "k", h);
+        Assert.Equal(Stand, await c.StandAsync("Öse 1.gcode"));
+        await c.DruckenAsync(Stand);
+        Assert.Equal(HttpMethod.Post, h.Anfrage!.Method);
+        Assert.EndsWith("/api/files/local/%C3%96se%201.gcode", h.Anfrage.RequestUri!.AbsoluteUri);
+        Assert.Equal("""{"command":"select","print":true}""", h.Text);
+    }
+
+    [Fact]
+    public async Task Ersetzte_oder_fehlende_Datei_wird_nicht_gedruckt()
+    {
+        var h = new Fake(r => Pi(r, 1700000999, HttpStatusCode.NoContent));
+        using var c = new OctoPrintClient("octopi.local", "k", h);
+        await Assert.ThrowsAsync<DateiVeraendert>(() => c.DruckenAsync(Stand));
+        Assert.Equal(HttpMethod.Get, h.Anfrage!.Method);
+        using var weg = new OctoPrintClient("octopi.local", "k", new Fake(_ => new(HttpStatusCode.NotFound)));
+        await Assert.ThrowsAsync<DateiVeraendert>(() => weg.DruckenAsync(Stand));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden, "File Select")]
+    [InlineData(HttpStatusCode.Conflict, "nicht bereit")]
+    public async Task Abgelehnter_Druck_wird_erklaert(HttpStatusCode code, string erwartet)
+    {
+        using var c = new OctoPrintClient("octopi.local", "k", new Fake(r => Pi(r, 1700000000, code)));
+        Assert.Contains(erwartet, (await Assert.ThrowsAnyAsync<Exception>(() => c.DruckenAsync(Stand))).Message);
+    }
 }

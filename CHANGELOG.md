@@ -4,7 +4,7 @@
 
 ### Features
 - **Mit Cura verbinden.** Die mitgelieferte Erweiterung bringt den Knopf „Mit AshtaPrint prüfen“ in Cura. Er übergibt die fertige Druckdatei, und AshtaPrint prüft sie sofort. Die Einrichtung steht unter „Datei > Mit Cura verbinden …“.
-- **Hochladen und drucken.** Eine geprüfte Datei vom PC geht mit einem Klick zu OctoPrint. „Hochladen und drucken …“ startet auch den Druck, aber erst nach einer Rückfrage. Hochgeladen wird genau die Datei, die geprüft wurde.
+- **Hochladen und drucken.** Eine geprüfte Datei vom PC geht mit einem Klick zu OctoPrint. „Hochladen und drucken …“ startet auch den Druck, aber erst nach einer Rückfrage. Hochgeladen wird genau die Datei, die geprüft wurde. Liegt sie schon auf dem Pi, startet „Drucken …“ sie ohne erneutes Hochladen.
 
 ### Änderungen
 - **AshtaPrint läuft je Windows-Benutzer nur noch einmal.** Ein zweiter Start holt das offene Fenster nach vorn.

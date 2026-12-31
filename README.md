@@ -53,7 +53,9 @@ Du brauchst einen PC mit 64-Bit-Windows und ein laufendes OctoPrint im selben Ne
 
 Hast du eine Datei vom PC geprüft, schickt **Hochladen** sie zu OctoPrint. **Hochladen und drucken …** startet danach auch den Druck. Vorher fragt AshtaPrint nach, ob das Bett leer und das Filament eingelegt ist. Der Knopf geht nur, wenn der Drucker bereit ist.
 
-**Rechte in OctoPrint:** Der Benutzer, mit dem AshtaPrint verbunden ist, braucht das Recht „File Upload“, zum Drucken auch „Print“ und zum Überschreiben „File Delete“. Administratoren haben alle drei.
+Liegt die Datei schon auf dem Pi, heißen die Knöpfe „Hochgeladen“ und **Drucken …**. So lädst du während eines Drucks schon die nächste Datei hoch und startest sie später. Wurde sie auf dem Pi gelöscht oder ersetzt, startet AshtaPrint sie nicht.
+
+**Rechte in OctoPrint:** Der Benutzer, mit dem AshtaPrint verbunden ist, braucht das Recht „File Upload“, zum Drucken auch „Print“ und „File Select“ und zum Überschreiben „File Delete“. Administratoren haben alle.
 
 ## Mit Cura verbinden
 

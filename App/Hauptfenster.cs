@@ -49,6 +49,8 @@ internal sealed class Hauptfenster : Form
     /// <summary>Die geprüfte Datei auf dem PC. Größe und Zeit zeigen, ob sie seit der Prüfung verändert wurde.</summary>
     private sealed record PcDatei(string Pfad, long Laenge, DateTime Geaendert);
     private PcDatei? _pcDatei;
+    /// <summary>Die geprüfte Datei, so wie sie nach dem Hochladen auf dem Pi liegt.</summary>
+    private PiStand? _aufPi;
     private bool _laedtHoch;
     private int _pruefLauf;
     private readonly TabControl _tabs;
@@ -207,7 +209,9 @@ internal sealed class Hauptfenster : Form
     private void HochladenZeigen()
     {
         bool geht = _pcDatei is not null && _client is not null && !_laedtHoch;
-        _hochladen.Enabled = geht && _letzter is not null;
+        _hochladen.Text = _aufPi is null ? "Hochladen" : "Hochgeladen";
+        _drucken.Text = _aufPi is null ? "Hochladen und drucken …" : "Drucken …";
+        _hochladen.Enabled = geht && _letzter is not null && _aufPi is null;
         _drucken.Enabled = geht && _letzter is { Zustand: "Operational" } && _ausschaltLauf is not { IsDisposed: false, Laeuft: true };
     }
 
@@ -218,17 +222,26 @@ internal sealed class Hauptfenster : Form
         if (drucken)
         {
             int warnungen = Regeln.Pruefen(info, Kontext().Filament, _e.Drucker).Count(b => b.Stufe == Stufe.Warnung);
-            var text = $"„{name}“ hochladen und sofort drucken?\n\n" +
+            var text = $"„{name}“ {(_aufPi is null ? "hochladen und sofort" : "jetzt")} drucken?\n\n" +
                        (warnungen > 0 ? $"⚠ Die Prüfung hat {(warnungen == 1 ? "eine Warnung" : warnungen + " Warnungen")} ergeben.\n\n" : "") +
                        $"• Ist das Druckbett leer und sauber?\n• Ist {Kontext().Filament.Name} eingelegt und reicht es ({info.FilamentMeter?.ToString("0.0") ?? "?"} m)?\n• Bleibt jemand in der Nähe, bis die erste Schicht liegt?";
             if (MessageBox.Show(this, text, Program.Titel, MessageBoxButtons.YesNo, warnungen > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Question,
                 MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         }
+        // Während der Rückfrage kann aus Cura schon die nächste Datei gekommen sein. Gefragt wurde nach dieser hier.
+        if (datei != _pcDatei || c != _client) { _hochStand.Text = "Inzwischen hat sich die Auswahl geändert. Bitte noch einmal."; return; }
         _laedtHoch = true;
         HochladenZeigen();
-        _hochStand.Text = "Lade hoch …";
+        _hochStand.Text = _aufPi is null ? "Lade hoch …" : "Starte den Druck …";
         try
         {
+            if (drucken && _aufPi is { } da)
+            {
+                await c.DruckenAsync(da, _ende.Token);
+                if (!IsDisposed) _hochStand.Text = "Der Druck startet.";
+                return;
+            }
+
             // Solange sie offen ist, kann kein anderes Programm sie ändern. Hochgeladen wird genau, was geprüft wurde.
             await using var s = new FileStream(datei.Pfad, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, useAsync: true);
             if (s.Length != datei.Laenge || File.GetLastWriteTimeUtc(datei.Pfad) != datei.Geaendert)
@@ -242,8 +255,13 @@ internal sealed class Hauptfenster : Form
                 Program.Titel, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) { _hochStand.Text = "Nicht hochgeladen."; return; }
 
             var fertig = await c.HochladenAsync(name, s, drucken, ueberschreiben, _ende.Token);
+            PiStand? stand = null;
+            try { stand = await c.StandAsync(fertig.Name, _ende.Token); }
+            catch (Exception ex) when (ex is HttpRequestException or UnauthorizedAccessException or System.Text.Json.JsonException || (ex is OperationCanceledException && !_ende.IsCancellationRequested))
+            { /* Dann bleibt es bei „Hochladen“. */ }
             if (IsDisposed) return;
-            _hochStand.Text = fertig.DruckGestartet ? "Hochgeladen, der Druck startet." : "Hochgeladen, liegt jetzt in OctoPrint.";
+            if (datei == _pcDatei && c == _client && stand?.Groesse == datei.Laenge) _aufPi = stand;
+            _hochStand.Text = (datei == _pcDatei ? "" : $"„{name}“: ") + (fertig.DruckGestartet ? "Hochgeladen, der Druck startet." : "Hochgeladen, liegt jetzt in OctoPrint.");
             if (drucken && !fertig.DruckGestartet)
                 MessageBox.Show(this, "Die Datei liegt in OctoPrint, der Druck wurde aber nicht gestartet. Entweder ist der Drucker nicht bereit, " +
                     "oder dem Benutzer von AshtaPrint fehlt in OctoPrint das Recht „Print“ (Drucken).", Program.Titel, MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -252,11 +270,16 @@ internal sealed class Hauptfenster : Form
         catch (Exception ex)
         {
             if (IsDisposed) return;
-            _hochStand.Text = "Nicht hochgeladen.";
-            Fehler("Das Hochladen hat nicht geklappt.", ex);
+            bool nurDruck = _aufPi is not null;
+            if (ex is DateiVeraendert) _aufPi = null;
+            _hochStand.Text = nurDruck ? "Druckstart nicht bestätigt." : "Nicht hochgeladen.";
+            Fehler(nurDruck ? "Beim Starten des Drucks gab es ein Problem." : "Das Hochladen hat nicht geklappt.", ex);
         }
-        finally { _laedtHoch = false; if (!IsDisposed) HochladenZeigen(); }
-        if (!IsDisposed) await StatusAsync();
+        finally
+        {
+            _laedtHoch = false;
+            if (!IsDisposed) { HochladenZeigen(); _ = StatusAsync(); }
+        }
     }
 
     // Ein „&“ im Namen wäre sonst ein Tastenkürzel.
@@ -517,7 +540,7 @@ internal sealed class Hauptfenster : Form
             if (!await c.KannAnfragenAsync(_ende.Token))
                 throw new InvalidOperationException("Unter dieser Adresse antwortet kein OctoPrint mit Anwendungsschlüsseln.");
             var a = await c.SchluesselAnfragenAsync(_ende.Token);
-            _status.Text = "Bitte in OctoPrint bestätigen, am besten als Benutzer, der nur lesen darf.";
+            _status.Text = "Bitte in OctoPrint bestätigen.";
             if (a.BestaetigungsSeite is { } seite)
                 Process.Start(new ProcessStartInfo(seite) { UseShellExecute = true });
             else
@@ -544,6 +567,7 @@ internal sealed class Hauptfenster : Form
             var neu = new OctoPrintClient(adresse, schluessel);
             _client?.Dispose();
             _client = neu;
+            _aufPi = null;
             _ausschalten.Enabled = true;
         }
         catch (ArgumentException ex) { _status.Text = ex.Message; return; }
@@ -604,6 +628,7 @@ internal sealed class Hauptfenster : Form
             if (IsDisposed || lauf != _pruefLauf) return;   // inzwischen kam eine neuere Datei
             _info = info;
             _pcDatei = pc;
+            _aufPi = null;
             _hochStand.Text = "";
             HochladenZeigen();
             _infoName = name;
