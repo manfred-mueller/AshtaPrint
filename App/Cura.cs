@@ -46,6 +46,23 @@ internal static class Cura
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { return ErweiterungsStand.Fehlt; }
     }
 
+    /// <summary>
+    /// Zeigt Cura englische Namen? Cura speichert die Sprache nur, wenn sie dort gewählt wurde, sonst folgt es Windows.
+    /// Ohne Cura gelten die deutschen Namen.
+    /// </summary>
+    public static bool Englisch()
+    {
+        try
+        {
+            var ordner = new DirectoryInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "cura"));
+            if (!ordner.Exists) return false;
+            var datei = ordner.EnumerateDirectories().Select(o => (Version: Version.TryParse(o.Name, out var v) ? v : null, Pfad: Path.Combine(o.FullName, "cura.cfg")))
+                .Where(o => o.Version is not null && File.Exists(o.Pfad)).OrderByDescending(o => o.Version).Select(o => o.Pfad).FirstOrDefault();
+            return datei is not null && !(CuraErweiterung.Sprache(File.ReadLines(datei)) ?? System.Globalization.CultureInfo.InstalledUICulture.Name).StartsWith("de", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     /// <summary>Installiert Cura mit WinGet in einem sichtbaren Fenster. False, wenn es WinGet nicht gibt oder es nicht geklappt hat.</summary>
     public static async Task<bool> InstallierenAsync(CancellationToken ct)
     {

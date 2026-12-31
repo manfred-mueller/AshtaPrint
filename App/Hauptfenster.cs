@@ -108,7 +108,7 @@ internal sealed class Hauptfenster : Form
         _drucker.Click += (_, _) => DruckerWaehlen();
         _filament.SelectedIndexChanged += (_, _) => { if (_info is not null) ZeigeBefunde(); _ki.Aktualisieren(); };
         _befunde.SelectedIndexChanged += (_, _) =>
-            _erklaerung.Text = _befunde.SelectedItems.Count > 0 ? ((Befund)_befunde.SelectedItems[0].Tag!).Erklaerung : "";
+            _erklaerung.Text = _befunde.SelectedItems.Count > 0 ? Erklaerung((Befund)_befunde.SelectedItems[0].Tag!) : "";
         _startbild.Versuchen += (_, _) => JetztVersuchen();
         _takt.Tick += async (_, _) => await StatusAsync();
         Load += async (_, _) => await StartAsync();
@@ -159,7 +159,8 @@ internal sealed class Hauptfenster : Form
         static Label Text(string t) => new() { Text = t, AutoSize = true };
 
         _befunde.Columns.Add("Ergebnis", 110);
-        _befunde.Columns.Add("Prüfung", 700);
+        _befunde.Columns.Add("Prüfung", 360);
+        _befunde.Columns.Add("So änderst du es in Cura", 440);
         var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 8 };
         for (int i = 0; i < 6; i++) t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -683,11 +684,15 @@ internal sealed class Hauptfenster : Form
                           $"Schichthöhe {g.Schichthoehe?.ToString("0.##") ?? "?"} mm, {g.Schichten?.ToString() ?? "?"} Schichten";
         _befunde.BeginUpdate();
         _befunde.Items.Clear();
+        bool englisch = Cura.Englisch();
         foreach (var b in Regeln.Pruefen(g, f, _e.Drucker))
-            _befunde.Items.Add(new ListViewItem([b.Stufe switch { Stufe.Ok => "✓ OK", Stufe.Hinweis => "ℹ Hinweis", _ => "⚠ Warnung" }, b.Titel]) { Tag = b });
+            _befunde.Items.Add(new ListViewItem([b.Stufe switch { Stufe.Ok => "✓ OK", Stufe.Tipp => "★ Tipp", Stufe.Hinweis => "ℹ Hinweis", _ => "⚠ Warnung" }, b.Titel, b.Vorschlag?.Kurz(englisch) ?? ""]) { Tag = b });
         _befunde.EndUpdate();
         if (_befunde.Items.Count > 0) _befunde.Items[0].Selected = true;
     }
+
+    private string Erklaerung(Befund b) =>
+        (b.Vorschlag is { } v ? $"So geht es: {v.Satz(Cura.Englisch(), _info?.Slicer?.StartsWith("Cura", StringComparison.OrdinalIgnoreCase) != false)}\n" : "").ReplaceLineEndings() + b.Erklaerung;
 
     private static string? Gezogen(DragEventArgs a)
     {

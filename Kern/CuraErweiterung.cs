@@ -21,6 +21,18 @@ public static class CuraErweiterung
         return PaketVersion(Kind(da, "package_info")) is { } v && v < mitgeliefert ? ErweiterungsStand.Veraltet : ErweiterungsStand.Da;
     }
 
+    /// <summary>Sprache der Oberfläche aus cura.cfg, zum Beispiel „de_DE“. Null, wenn dort keine steht.</summary>
+    public static string? Sprache(IEnumerable<string> cfg)
+    {
+        bool allgemein = false;
+        foreach (var z in cfg)
+        {
+            if (z.StartsWith('[')) allgemein = z.Trim() == "[general]";
+            else if (allgemein && z.Split('=', 2) is [var name, var wert] && name.Trim() == "language") return wert.Trim() is { Length: > 0 } w and not "default" ? w : null;
+        }
+        return null;
+    }
+
     /// <summary>Version einer .curapackage-Datei.</summary>
     public static Version? VersionLesen(Stream paket)
     {

@@ -38,7 +38,9 @@ Beim ersten Start zeigt die **Einrichtungshilfe**, ob Cura und OctoPrint bereit 
 
 1. Wähle im Tab „Assistent“ deinen Drucker und dein Filament.
 2. Klicke auf **Datei vom PC prüfen …** oder ziehe eine G-Code-Datei in das Fenster. Hast du in OctoPrint schon eine Datei gewählt, nimm **Gewählte Datei in OctoPrint prüfen**.
-3. Klicke auf ein Ergebnis in der Liste. Darunter steht, was es bedeutet.
+3. Steht dort eine Warnung, nennt die rechte Spalte den passenden Wert und wo du ihn in Cura einträgst. Klickst du auf eine Zeile, steht darunter, was sie bedeutet. Ein **Tipp** ist kein Fehler, er spart zum Beispiel nur Zeit.
+
+Die Werte sind Richtwerte nach Angaben von Herstellern. Steht auf deiner Rolle etwas anderes, gilt das Etikett.
 
 Mit einem Doppelklick auf eine `.gcode`-Datei geht es noch schneller. Das Setup bietet dafür einen Haken an. Öffnet Windows danach weiter ein anderes Programm, hilft **Datei > G-Code-Dateien immer mit AshtaPrint öffnen …**.
 
