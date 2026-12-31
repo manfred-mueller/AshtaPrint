@@ -72,6 +72,13 @@ Source: "{#MyAppExeSource}"; DestDir: "{app}"; Flags: ignoreversion{#Signatur}
 ; Livebild: fremdes Programm (MIT-Lizenz, Text liegt bei), deshalb unverändert und ohne eigene Signatur.
 Source: "..\ausgabe\publish\go2rtc\*"; DestDir: "{app}\go2rtc"; Flags: ignoreversion recursesubdirs
 
+; Erweiterung für Cura, zum Hineinziehen in das Cura-Fenster.
+Source: "..\ausgabe\publish\Cura\*"; DestDir: "{app}\Cura"; Flags: ignoreversion
+
+[Registry]
+; Damit findet die Cura-Erweiterung das Programm.
+Root: HKLM; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\{#MyAppExeName}"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExeName}"; Flags: uninsdeletekey
+
 [Tasks]
 ; Ohne "Flags: unchecked", sonst fehlt das Symbol bei stiller Installation.
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"

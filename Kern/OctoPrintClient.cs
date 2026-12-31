@@ -30,19 +30,23 @@ public sealed record DruckStatus(string Zustand, double? Duese, double? DueseSol
 /// <summary>Eine Druckdatei auf dem Pi. Gedruckt ist null, wenn OctoPrint keinen Druck davon kennt.</summary>
 public sealed record PiDatei(string Name, string Pfad, DateTimeOffset? Gedruckt, bool Erfolg, DateTimeOffset? Hochgeladen);
 
+/// <summary>So hat OctoPrint die Datei abgelegt. Der Name kann vom Original abweichen.</summary>
+public sealed record Hochgeladen(string Name, bool DruckGestartet);
+
 /// <summary>Antwort auf eine Verbindungsanfrage: Diese Seite öffnet der Benutzer und bestätigt dort.</summary>
 public sealed record Anfrage(string Token, string? BestaetigungsSeite);
 
 /// <summary>
-/// Liest Daten aus OctoPrint. Bewusst gibt es hier keine Methode, die druckt, aufheizt oder
-/// verfährt. Geschrieben wird nur an zwei Stellen: die Anfrage nach einem Anwendungsschlüssel, und für
-/// „Alles ausschalten“ die Heizungen auf 0 und das Herunterfahren. Die KI hat darauf keinen Zugriff.
+/// Liest Daten aus OctoPrint. Geschrieben wird nur an drei Stellen: die Anfrage nach einem Anwendungsschlüssel,
+/// für „Alles ausschalten“ die Heizungen auf 0 und das Herunterfahren, und beim Hochladen einer Druckdatei, auf
+/// Wunsch mit Druckstart. Alles davon löst nur ein Klick aus. Die KI hat darauf keinen Zugriff.
 /// </summary>
 public sealed class OctoPrintClient : IDisposable
 {
     public const string AppName = "AshtaPrint";
     private readonly HttpClient _http;
     private readonly HttpClient _kamera;
+    private readonly HttpClient _hochladen;
     private readonly Uri _basis;
     public Uri Basis => _basis;
 
@@ -56,8 +60,12 @@ public sealed class OctoPrintClient : IDisposable
         _kamera = handler is null ? new HttpClient() : new HttpClient(handler);
         _kamera.Timeout = TimeSpan.FromSeconds(6);
         _kamera.MaxResponseContentBufferSize = 20 * 1024 * 1024;
+        // Große Dateien brauchen über ein langsames WLAN länger als jede andere Anfrage.
+        _hochladen = handler is null ? new HttpClient() : new HttpClient(handler);
+        _hochladen.BaseAddress = _basis;
+        _hochladen.Timeout = TimeSpan.FromMinutes(15);
         if (!string.IsNullOrEmpty(schluessel))
-            _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", schluessel);
+            _http.DefaultRequestHeaders.Authorization = _hochladen.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", schluessel);
     }
 
     public static Uri BasisAdresse(string adresse)
@@ -223,6 +231,67 @@ public sealed class OctoPrintClient : IDisposable
         return await GcodeInfo.LesenAsync(s, ct);
     }
 
+    /// <summary>Gibt es auf dem Pi schon eine Datei, die nach dem Hochladen überschrieben wäre? OctoPrint vergleicht den bereinigten Namen.</summary>
+    public async Task<bool> GibtEsSchonAsync(string name, CancellationToken ct = default) =>
+        (await DateienAsync(ct)).Any(d => string.Equals(d.Name, name, StringComparison.OrdinalIgnoreCase) || string.Equals(d.Pfad, name, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Legt eine Druckdatei auf dem Pi ab. Mit drucken=true startet OctoPrint sie danach, aber nur, wenn der Drucker bereit ist
+    /// und kein Druck läuft. Ob das geklappt hat, steht im Ergebnis.
+    /// </summary>
+    public async Task<Hochgeladen> HochladenAsync(string name, Stream inhalt, bool drucken, bool ueberschreiben, CancellationToken ct = default)
+    {
+        // Grenze und Namen selbst schreiben: .NET setzt sonst Anführungszeichen anders, als es der Upload-Teil von OctoPrint gewohnt ist.
+        var grenze = "AshtaPrint" + Guid.NewGuid().ToString("N");
+        using var form = new MultipartFormDataContent(grenze);
+        form.Headers.Remove("Content-Type");
+        form.Headers.TryAddWithoutValidation("Content-Type", "multipart/form-data; boundary=" + grenze);
+
+        var datei = new StreamContent(inhalt);
+        datei.Headers.ContentType = new("application/octet-stream");
+        datei.Headers.ContentDisposition = new("form-data") { Name = "\"file\"" };
+        if (name.All(c => c is >= ' ' and < (char)127 and not ('"' or '\\'))) datei.Headers.ContentDisposition.FileName = "\"" + name + "\"";
+        else datei.Headers.ContentDisposition.FileNameStar = name;
+        form.Add(datei);
+        Feld("print", drucken);
+        Feld("noOverwrite", !ueberschreiben);
+
+        HttpResponseMessage r;
+        try { r = await _hochladen.PostAsync("api/files/local", form, ct); }
+        catch (Exception ex) when (ex is HttpRequestException || (ex is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            throw new InvalidOperationException("Die Verbindung zu OctoPrint ist beim Hochladen abgerissen. " +
+                (drucken ? "Ob der Druck gestartet ist, weiß AshtaPrint nicht. Sieh bitte in OctoPrint nach." : "Versuch es bitte noch einmal."), ex);
+        }
+        using (r)
+        {
+            switch (r.StatusCode)
+            {
+                case HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden:
+                    throw new UnauthorizedAccessException("OctoPrint lehnt das Hochladen ab. Dem Benutzer, mit dem AshtaPrint verbunden ist, fehlt das Recht „File Upload“ (Dateien hochladen)" +
+                        (ueberschreiben ? " oder „File Delete“ (Dateien löschen), das zum Überschreiben nötig ist." : "."));
+                case HttpStatusCode.Conflict:
+                    throw new InvalidOperationException(ueberschreiben
+                        ? "OctoPrint überschreibt die Datei nicht, weil sie gerade gedruckt wird."
+                        : "Auf dem Pi liegt schon eine Datei mit diesem Namen, oder sie wird gerade gedruckt.");
+                case HttpStatusCode.RequestEntityTooLarge:
+                    throw new InvalidOperationException("Die Datei ist für OctoPrint zu groß.");
+            }
+            if (!r.IsSuccessStatusCode) throw new InvalidOperationException($"OctoPrint hat die Datei nicht angenommen (Fehler {(int)r.StatusCode}).");
+            using var d = JsonDocument.Parse(await r.Content.ReadAsStringAsync(ct));
+            var eintrag = Kind(Kind(d.RootElement, "files"), "local") ?? Kind(d.RootElement, "file");
+            return new(Text(eintrag, "path") ?? Text(eintrag, "name") ?? name, Kind(d.RootElement, "effectivePrint") is { ValueKind: JsonValueKind.True });
+        }
+
+        void Feld(string feld, bool wert)
+        {
+            var c = new StringContent(wert ? "true" : "false");
+            c.Headers.ContentType = null;
+            c.Headers.ContentDisposition = new("form-data") { Name = "\"" + feld + "\"" };
+            form.Add(c);
+        }
+    }
+
     /// <summary>Adressen und Drehung der Kamera aus den Einstellungen von OctoPrint.</summary>
     public async Task<Kamera> KameraAsync(CancellationToken ct = default)
     {
@@ -357,5 +426,5 @@ public sealed class OctoPrintClient : IDisposable
     private static double? Zahl(JsonElement? e, string name) =>
         Kind(e, name) is { ValueKind: JsonValueKind.Number } v ? v.GetDouble() : null;
 
-    public void Dispose() { _http.Dispose(); _kamera.Dispose(); }
+    public void Dispose() { _http.Dispose(); _kamera.Dispose(); _hochladen.Dispose(); }
 }

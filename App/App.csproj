@@ -10,7 +10,7 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <RootNamespace>AshtaPrint</RootNamespace>
     <AssemblyName>AshtaPrint</AssemblyName>
-    <Version>0.11.0</Version>
+    <Version>0.12.0</Version>
     <Company>Manfred Mueller</Company>
     <ApplicationIcon>AshtaPrint.ico</ApplicationIcon>
     <WebView2LoaderPreference>Static</WebView2LoaderPreference>
@@ -41,6 +41,14 @@
     <Content Include="go2rtc/**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <Content Include="$(Go2rtcOrdner)go2rtc_windows_amd64.exe" Link="go2rtc/go2rtc.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
+  <!-- Erweiterung für Cura: Ein .curapackage ist ein Zip mit festem Aufbau. -->
+  <Target Name="CuraPacken" BeforeTargets="AssignTargetPaths">
+    <MakeDir Directories="$(MSBuildProjectDirectory)/obj/cura" />
+    <ZipDirectory SourceDirectory="$(MSBuildProjectDirectory)/../Cura" DestinationFile="$(MSBuildProjectDirectory)/obj/cura/AshtaPrint.curapackage" Overwrite="true" />
+    <ItemGroup>
+      <Content Include="$(MSBuildProjectDirectory)/obj/cura/AshtaPrint.curapackage" Link="Cura/AshtaPrint.curapackage" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+  </Target>
   <Target Name="Go2rtcHolen" BeforeTargets="AssignTargetPaths">
     <DownloadFile Condition="!Exists('$(Go2rtcOrdner)go2rtc_windows_amd64.exe')" Retries="3" DestinationFolder="$(Go2rtcOrdner)"
                   SourceUrl="https://github.com/AlexxIT/go2rtc/releases/download/v$(Go2rtcVersion)/go2rtc_win64.zip" />
