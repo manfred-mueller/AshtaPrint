@@ -1,4 +1,3 @@
-using System.Net;
 using System.Text;
 using AshtaPrint.Kern;
 using Xunit;
@@ -9,18 +8,22 @@ public class RestzeitTests
 {
     static readonly DateTime Jetzt = new(2026, 12, 31, 15, 23, 40);
 
+    static Task<Zeitplan?> Plan(string t) => Zeitplan.LesenAsync(new MemoryStream(Encoding.ASCII.GetBytes(t)));
+
     [Fact]
-    public void Vorhersage_zwischen_zwei_Schichten()
+    public async Task Zeitplan_zwischen_zwei_Schichten()
     {
-        var b = Encoding.ASCII.GetBytes("G1\n;TIME_ELAPSED:100.5\nG1 X1\nG1 X2\n;TIME_ELAPSED:200.5\nG1\n");
-        var mitte = Restzeit.Vorhergesagt(b, 5000, 5000 + 29, null);
-        Assert.InRange(mitte!.Value, 110, 190);
-        Assert.Equal(200.5, Restzeit.Vorhergesagt(b, 5000, 5000 + b.Length, null));   // hinter der letzten Angabe
-        Assert.Equal(100.5, Restzeit.Vorhergesagt(b, 5000, 5000, null));              // vor der ersten
-        Assert.InRange(Restzeit.Vorhergesagt(b, 0, 8, null)!.Value, 1, 99);           // erste Schicht, zählt ab 0
-        Assert.InRange(Restzeit.Vorhergesagt(b, 5000, 5000 + b.Length - 2, 300)!.Value, 201, 299);   // letzte Schicht, zählt bis zum Ende
-        Assert.Null(Restzeit.Vorhergesagt("G1 X1\nG1 X2\n"u8, 0, 5, 300));
-        Assert.Null(Restzeit.Vorhergesagt("G1 X1\nG1 X2\n"u8, 5000, 5005, null));
+        const string t = ";TIME:300\r\nG1\r\n;TIME_ELAPSED:100.5\r\nG1 X1\r\nG1 X2\r\n;TIME_ELAPSED:200.5\r\nG1\r\n";
+        var p = (await Plan(t))!;
+        int eins = t.IndexOf("G1 X1"), zwei = t.LastIndexOf("G1");
+        Assert.Equal(300, p.Gesamt);
+        Assert.Equal(0, p.Bis(0));
+        Assert.Equal(100.5, p.Bis(eins));
+        Assert.InRange(p.Bis(eins + 7), 110, 190);
+        Assert.Equal(200.5, p.Bis(zwei));
+        Assert.Equal(200.5, p.Bis(t.Length));
+        Assert.Null(await Plan(";TIME:300\nG1 X1\n"));
+        Assert.Null(await Plan(""));
     }
 
     [Fact]
@@ -44,64 +47,102 @@ public class RestzeitTests
         Assert.Equal("", Restzeit.Text(null, true, Jetzt));
     }
 
-    sealed class Pi(string datei, bool teilabrufe) : HttpMessageHandler
+    /// <summary>
+    /// Schichtenden (Byte, Sekunden) aus einer echten Schublade von Cura: unten lange Schichten mit wenig Text, oben umgekehrt.
+    /// Nach der Dateigröße gerechnet, wie bei OctoPrint, kommt hier zur Halbzeit ein stundenlanger Fehler heraus.
+    /// </summary>
+    static readonly (int Ort, int Zeit)[] Schublade =
+    [
+        (40963, 2740), (77058, 5422), (113036, 8183), (146489, 10832), (179848, 13558), (213090, 16207), (246641, 18857), (279874, 21585),
+        (308753, 22632), (334381, 23563), (360028, 24493), (388030, 25424), (421364, 26432), (469215, 27401), (551426, 28415), (660871, 29455),
+        (759125, 30478), (854531, 31499), (934400, 32573), (1007186, 33540), (1080435, 34506), (1154522, 35470), (1228557, 36433), (1304746, 37395),
+    ];
+
+    [Fact]
+    public async Task Ungleiche_Schichten_verschieben_die_Fertigzeit_nicht()
+    {
+        var b = new StringBuilder(";TIME:37395\n");
+        foreach (var (ort, zeit) in Schublade)
+        {
+            var marke = $"\n;TIME_ELAPSED:{zeit}.0\n";
+            b.Append('x', ort - b.Length - marke.Length).Append(marke);
+        }
+        var p = (await Plan(b.ToString()))!;
+        // Der Drucker hält Curas Plan ein und hat vorher sieben Minuten geheizt.
+        const double heizen = 7 * 60;
+        double nachGroesse = 0;
+        for (int stelle = 20_000; stelle < 1_304_746; stelle += 10_000)
+        {
+            double wahr = 37395 - p.Bis(stelle), gedruckt = p.Bis(stelle) + heizen;
+            Assert.InRange(Restzeit.Rest(p.Gesamt, p.Bis(stelle), gedruckt).TotalSeconds - wahr, -60, 20 * 60);
+            nachGroesse = Math.Max(nachGroesse, gedruckt * (1_304_746 - stelle) / stelle - wahr);
+        }
+        Assert.True(nachGroesse > 2 * 3600);
+    }
+
+    /// <summary>Wie OctoPrint 2.0: Teilabrufe werden übergangen, es kommt immer die ganze Datei mit 200.</summary>
+    sealed class Pi(string datei, long? groesse = null, int fehler = 0) : HttpMessageHandler
     {
         public int Abrufe;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
         {
             if (r.RequestUri!.AbsolutePath.StartsWith("/api/"))
-                return Task.FromResult(new HttpResponseMessage { Content = new StringContent("""{"refs":{"download":"/downloads/files/local/a.gcode"}}""") });
+                return Task.FromResult(new HttpResponseMessage { Content = new StringContent($$"""{"size":{{groesse ?? datei.Length}},"refs":{"download":"/downloads/files/local/a.gcode"} }""") });
             Abrufe++;
-            var b = Encoding.ASCII.GetBytes(datei);
-            if (!teilabrufe) return Task.FromResult(new HttpResponseMessage { Content = new ByteArrayContent(b) });
-            var w = r.Headers.Range!.Ranges.Single();
-            int von = (int)w.From!, bis = (int)Math.Min(w.To!.Value, b.Length - 1);
-            var a = new HttpResponseMessage(HttpStatusCode.PartialContent) { Content = new ByteArrayContent(b[von..(bis + 1)]) };
-            a.Content.Headers.ContentRange = new(von, bis, b.Length);
-            return Task.FromResult(a);
+            if (Abrufe <= fehler) throw new HttpRequestException("weg");
+            return Task.FromResult(new HttpResponseMessage { Content = new ByteArrayContent(Encoding.ASCII.GetBytes(datei)) });
         }
     }
 
-    static DruckStatus Status(double gedruckt, long stelle) => new("Printing", 215, 215, 60, 60, "a.gcode", "local", "a.gcode", 44, TimeSpan.FromHours(6), null, TimeSpan.FromSeconds(gedruckt), stelle);
-    static string Datei(string zusatz = "")
+    static DruckStatus Status(double gedruckt, long stelle, string zustand = "Printing") => new(zustand, 215, 215, 60, 60, "a.gcode", "local", "a.gcode", 44, TimeSpan.FromHours(6), null, TimeSpan.FromSeconds(gedruckt), stelle);
+
+    static string Datei(bool cura = true)
     {
         var s = new StringBuilder(";FLAVOR:Marlin\n;TIME:10000\n");
-        for (int i = 1; i <= 100; i++) s.Append($";LAYER:{i - 1}\n").Append(new string('x', 20000)).Append(zusatz.Length > 0 ? zusatz : $"\n;TIME_ELAPSED:{i * 100}.0\n");
+        for (int i = 1; i <= 100; i++) s.Append($";LAYER:{i - 1}\n").Append('x', 5000).Append(cura ? $"\n;TIME_ELAPSED:{i * 100}.0\n" : "\n");
         return s.ToString();
     }
 
-    [Fact]
-    public async Task Schaetzt_waehrend_des_Drucks_mit_wenigen_Abrufen()
-    {
-        var datei = Datei();
-        var pi = new Pi(datei, true);
-        using var c = new OctoPrintClient("octopi.local", "k", pi);
-        var r = new Restzeit();
-        Assert.Equal(5000, (await r.SchaetzenAsync(c, Status(5000, datei.Length / 2)))!.Value.TotalSeconds, 60d);
-        Assert.Equal(4995, (await r.SchaetzenAsync(c, Status(5005, datei.Length / 2)))!.Value.TotalSeconds, 60d);
-        Assert.Equal(2, pi.Abrufe);
-        await r.SchaetzenAsync(c, Status(5200, datei.Length / 2));
-        Assert.Equal(3, pi.Abrufe);
-    }
+    static async Task Fertig(Restzeit r) { try { await r.Laden!; } catch { } }
 
     [Fact]
-    public async Task Kleine_Datei_kommt_mit_200_statt_206()
+    public async Task Liest_die_Datei_einmal_je_Druck()
     {
-        var datei = Datei()[..500_000];
-        using var c = new OctoPrintClient("octopi.local", "k", new Pi(datei, false));
-        Assert.NotEqual(TimeSpan.FromHours(6), await new Restzeit().SchaetzenAsync(c, Status(1200, datei.Length / 2)));
+        var datei = Datei();
+        var pi = new Pi(datei);
+        using var c = new OctoPrintClient("octopi.local", "k", pi);
+        var r = new Restzeit();
+        r.Schaetzen(c, Status(5000, datei.Length / 2));
+        await Fertig(r);
+        for (int i = 0; i < 20; i++) Assert.Equal(5000, r.Schaetzen(c, Status(5000 + i, datei.Length / 2))!.Value.TotalSeconds, 100d);
+        Assert.Equal(1, pi.Abrufe);
+        r.Schaetzen(c, Status(6000, 0, "Operational"));   // Druck vorbei, danach ein neuer
+        r.Schaetzen(c, Status(10, 100));
+        await Fertig(r);
+        Assert.Equal(2, pi.Abrufe);
     }
 
     [Theory]
-    [InlineData("", false)]
-    [InlineData("\n", true)]
-    public async Task Sonst_gilt_die_Schaetzung_von_OctoPrint(string zusatz, bool teilabrufe)
+    [InlineData(false, null, 0, 1)]              // nicht aus Cura
+    [InlineData(true, 60 * 1024 * 1024, 0, 0)]   // zu groß
+    [InlineData(true, null, 99, 3)]              // nicht zu bekommen
+    public async Task Sonst_gilt_die_Schaetzung_von_OctoPrint(bool cura, int? groesse, int fehler, int abrufe)
     {
-        var datei = Datei(zusatz);
-        var pi = new Pi(datei, teilabrufe);
+        var pi = new Pi(Datei(cura), groesse, fehler);
         using var c = new OctoPrintClient("octopi.local", "k", pi);
         var r = new Restzeit();
-        for (int i = 0; i < 10; i++) Assert.Equal(TimeSpan.FromHours(6), await r.SchaetzenAsync(c, Status(5000 + i * 1000, datei.Length / 2)));
-        Assert.InRange(pi.Abrufe, 2, 4);
+        for (int i = 0; i < 6; i++) { r.Schaetzen(c, Status(5000 + i, 250_000)); await Fertig(r); }
+        Assert.Equal(TimeSpan.FromHours(6), r.Schaetzen(c, Status(5010, 250_000)));
+        Assert.Equal(abrufe, pi.Abrufe);
+    }
+
+    [Fact]
+    public async Task Nach_einem_Aussetzer_klappt_es_noch()
+    {
+        var pi = new Pi(Datei(), null, 1);
+        using var c = new OctoPrintClient("octopi.local", "k", pi);
+        var r = new Restzeit();
+        for (int i = 0; i < 2; i++) { r.Schaetzen(c, Status(5000 + i, 250_000)); await Fertig(r); }
+        Assert.InRange(r.Schaetzen(c, Status(5002, 250_000))!.Value.TotalSeconds, 4800, 5200);
     }
 }

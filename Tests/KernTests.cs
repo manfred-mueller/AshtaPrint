@@ -100,16 +100,6 @@ public class ClientTests
     }
 
     [Fact]
-    public async Task Vorhersage_holt_nur_den_Anfang_der_Datei()
-    {
-        var h = new Fake(r => r.RequestUri!.AbsolutePath.StartsWith("/api/") ? J("""{"refs":{"download":"http://octopi.local/downloads/files/local/a.gcode"}}""")
-            : new(HttpStatusCode.PartialContent) { Content = new StringContent(";FLAVOR:Marlin\n;TIME:27060\nG28\n") });
-        using var c = new OctoPrintClient("octopi.local", "k", h);
-        Assert.Equal(TimeSpan.FromSeconds(27060), await c.VorhersageAsync("a.gcode"));
-        Assert.Equal("bytes=0-8191", h.Anfragen[^1].Headers.Range!.ToString());
-    }
-
-    [Fact]
     public async Task Getrennter_Drucker_ist_kein_Fehler()
     {
         var h = new Fake(r => r.RequestUri!.AbsolutePath == "/api/job"

@@ -618,8 +618,7 @@ internal sealed class Hauptfenster : Form
             var s = await c.StatusAsync(_ende.Token);
             if (IsDisposed || c != _client) return;
             _letzter = s;
-            var rest = await _restzeit.SchaetzenAsync(c, s, _ende.Token);
-            if (IsDisposed || c != _client) return;
+            var rest = _restzeit.Schaetzen(c, s, _ende.Token);
             static string Grad(double? ist, double? soll) => ist is null ? "–" : $"{ist:0} / {soll ?? 0:0} °C";
             var text = $"{s.ZustandDeutsch}   |   Düse {Grad(s.Duese, s.DueseSoll)}   |   Bett {Grad(s.Bett, s.BettSoll)}";
             // Eigene Zeile mit Beschriftung, sonst wirkt die Restzeit wie eine Angabe zur geprüften Datei darunter.

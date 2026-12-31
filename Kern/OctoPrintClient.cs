@@ -227,46 +227,34 @@ public sealed class OctoPrintClient : IDisposable
     /// <summary>Lädt eine G-Code-Datei vom Pi und wertet sie aus.</summary>
     public async Task<GcodeInfo> DateiLesenAsync(string ort, string pfad, CancellationToken ct = default)
     {
-        using var r = await DownloadAsync(ort, pfad, null, null, ct);
-        await using var s = await r.Content.ReadAsStreamAsync(ct);
+        using var r = await DownloadAsync(ort, pfad, null, ct);
+        await using var s = await r!.Content.ReadAsStreamAsync(ct);
         return await GcodeInfo.LesenAsync(s, ct);
     }
 
-    /// <summary>Druckzeit, die der Slicer am Anfang der Datei nennt. Holt nur die ersten Zeilen, damit ein laufender Druck nicht gestört wird.</summary>
-    public async Task<TimeSpan?> VorhersageAsync(string pfad, CancellationToken ct = default)
+    /// <summary>
+    /// Zeitangaben von Cura aus einer Datei auf dem Pi. Null, wenn keine darin stehen oder die Datei zu groß ist: OctoPrint 2.0
+    /// kann keine Teilabrufe und liest für jeden Download die ganze Datei in den Speicher des Pi.
+    /// </summary>
+    public async Task<Zeitplan?> ZeitplanAsync(string pfad, CancellationToken ct = default)
     {
-        const int anfang = 8 * 1024;
-        using var r = await DownloadAsync("local", pfad, 0, anfang, ct);
+        using var r = await DownloadAsync("local", pfad, Zeitplan.GroessteDatei, ct);
+        if (r is null) return null;
         await using var s = await r.Content.ReadAsStreamAsync(ct);
-        // Kennt der Server keine Teilabrufe, schickt er alles. Auch dann nur den Anfang lesen.
-        var b = new byte[anfang];
-        int n = await s.ReadAtLeastAsync(b, anfang, throwOnEndOfStream: false, ct);
-        return (await GcodeInfo.LesenAsync(new MemoryStream(b, 0, n), ct)).Druckzeit;
+        return await Zeitplan.LesenAsync(s, ct);
     }
 
-    /// <summary>Ein Stück aus der Mitte einer Datei auf dem Pi. Null, wenn der Server keine Teilabrufe kann, die ganze Datei wird dafür nie geladen.</summary>
-    public async Task<byte[]?> StueckAsync(string pfad, long von, int laenge, CancellationToken ct = default)
-    {
-        using var r = await DownloadAsync("local", pfad, von, laenge, ct);
-        // Umfasst das Stück die ganze Datei, antwortet OctoPrint mit 200 statt 206.
-        bool ganz = von == 0 && r.StatusCode == HttpStatusCode.OK && r.Content.Headers.ContentLength <= laenge;
-        if (!ganz && (r.StatusCode != HttpStatusCode.PartialContent || r.Content.Headers.ContentRange?.From != von)) return null;
-        await using var s = await r.Content.ReadAsStreamAsync(ct);
-        var b = new byte[laenge];
-        int n = await s.ReadAtLeastAsync(b, laenge, throwOnEndOfStream: false, ct);
-        return b[..n];
-    }
-
-    private async Task<HttpResponseMessage> DownloadAsync(string ort, string pfad, long? von, int? laenge, CancellationToken ct)
+    /// <param name="hoechstens">Größte erlaubte Datei. Ist sie größer oder ihre Größe unbekannt, wird nichts geladen und das Ergebnis ist null.</param>
+    private async Task<HttpResponseMessage?> DownloadAsync(string ort, string pfad, long? hoechstens, CancellationToken ct)
     {
         var teil = string.Join('/', pfad.Split('/').Select(Uri.EscapeDataString));
         using var eintrag = await JsonAsync($"api/files/{Uri.EscapeDataString(ort)}/{teil}", ct);
+        if (hoechstens is { } h && !(Zahl(eintrag?.RootElement, "size") <= h)) return null;
         var link = Text(Kind(eintrag?.RootElement, "refs"), "download")
             ?? throw new InvalidOperationException("Diese Datei lässt sich nicht herunterladen. Bei Dateien auf der SD-Karte geht das nicht.");
         // Den Schlüssel nur an den eigenen Server schicken, auch wenn der Link anders lautet.
         var ziel = new Uri(_basis, new Uri(_basis, link).PathAndQuery);
         using var anfrage = new HttpRequestMessage(HttpMethod.Get, ziel);
-        if (von is { } v && laenge is { } l) anfrage.Headers.Range = new RangeHeaderValue(v, v + l - 1);
         var r = await _http.SendAsync(anfrage, HttpCompletionOption.ResponseHeadersRead, ct);
         try { Pruefen(r); }
         catch { r.Dispose(); throw; }
