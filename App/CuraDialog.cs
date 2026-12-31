@@ -5,8 +5,6 @@ namespace AshtaPrint;
 /// <summary>Erklärt, wie die mitgelieferte Erweiterung in Cura kommt, und zeigt die Datei dazu im Explorer.</summary>
 internal sealed class CuraDialog : Form
 {
-    private static readonly string Paket = Path.Combine(AppContext.BaseDirectory, "Cura", "AshtaPrint.curapackage");
-
     public CuraDialog()
     {
         Text = "Mit Cura verbinden";
@@ -32,8 +30,8 @@ internal sealed class CuraDialog : Form
         AcceptButton = CancelButton = zu;
         zeigen.Click += (_, _) =>
         {
-            if (!File.Exists(Paket)) { MessageBox.Show(this, "Die Datei fehlt. Installiere AshtaPrint bitte neu.\n" + Paket, Program.Titel, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
-            using var _ = Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{Paket}\"") { UseShellExecute = false });
+            if (!File.Exists(Cura.Paket)) { MessageBox.Show(this, "Die Datei fehlt. Installiere AshtaPrint bitte neu.\n" + Cura.Paket, Program.Titel, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            using var _ = Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{Cura.Paket}\"") { UseShellExecute = false });
         };
     }
 }

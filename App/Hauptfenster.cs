@@ -136,7 +136,8 @@ internal sealed class Hauptfenster : Form
         var m = new MenuStrip { Font = Font };
         m.Items.Add(new ToolStripMenuItem("&Datei", null, cura, new ToolStripSeparator(), beenden));
         var fehler = new ToolStripMenuItem("&Fehler erklären …", null, (_, _) => FehlerErklaeren());
-        m.Items.Add(new ToolStripMenuItem("&Hilfe", null, fehler, new ToolStripSeparator(), ueber));
+        var einrichtung = new ToolStripMenuItem("&Einrichtungshilfe …", null, (_, _) => EinrichtungZeigen());
+        m.Items.Add(new ToolStripMenuItem("&Hilfe", null, einrichtung, fehler, new ToolStripSeparator(), ueber));
         return m;
     }
 
@@ -187,12 +188,32 @@ internal sealed class Hauptfenster : Form
         _ = Einzelstart.HorchenAsync(p => { try { BeginInvoke(() => VonAussen(p)); } catch (InvalidOperationException) { /* Fenster ist schon zu */ } }, _ende.Token);
         if (_startDatei is not null) VonAussen(_startDatei);
 
+        // Kommt die erste Datei gerade aus Cura, soll nichts davor stehen.
+        else if (!_e.EinrichtungAusgeblendet && EinrichtungDialog.Noetig(_e.Schluessel() is not null)) BeginInvoke(EinrichtungZeigen);
+
         // Beides zugleich: Die Statusabfrage wartet bis zu 15 Sekunden, so lange soll die Ansicht nicht stillstehen.
         var status = Task.CompletedTask;
         if (_e.Schluessel() is { } s) status = NutzeAsync(_e.Adresse, s);
         else _status.Text = "Nicht verbunden. „Verbinden“ öffnet eine Bestätigung im Browser.";
         await WebAsync(_e.Adresse);
         await status;
+    }
+
+    private void EinrichtungZeigen()
+    {
+        // Eine eben eingetippte Adresse zählt schon, auch wenn sie noch nicht verbunden ist.
+        var adresse = _adresse.Text.Trim() is { Length: > 0 } a ? a : _e.Adresse;
+        bool verbinden;
+        using (var d = new EinrichtungDialog(adresse, adresse == _e.Adresse && _e.Schluessel() is not null, _e.EinrichtungAusgeblendet, ImBrowserOeffnen))
+        {
+            d.ShowDialog(this);
+            verbinden = d.Verbinden;
+            if (d.NichtMehrZeigen != _e.EinrichtungAusgeblendet) { _e.EinrichtungAusgeblendet = d.NichtMehrZeigen; Speichern(); }
+        }
+        if (!verbinden) return;
+        _tabs.SelectedTab = _tabAssistent;
+        _adresse.Text = adresse;
+        _verbinden.PerformClick();
     }
 
     /// <summary>Ein weiterer Start von AshtaPrint, meist aus Cura: Fenster nach vorn, Datei prüfen.</summary>

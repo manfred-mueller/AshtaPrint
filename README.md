@@ -25,6 +25,8 @@ Du brauchst einen PC mit 64-Bit-Windows und ein laufendes OctoPrint im selben Ne
 1. Lade unter [Neueste Version](https://github.com/manfred-mueller/AshtaPrint/releases/latest) die Datei `AshtaPrint-Setup-….exe` herunter.
 2. Starte sie und folge dem Setup. Es braucht Administratorrechte, weil AshtaPrint für alle Benutzer installiert wird.
 
+Beim ersten Start zeigt die **Einrichtungshilfe**, ob Cura und OctoPrint bereit sind, und hilft beim fehlenden Teil weiter. Du findest sie später unter **Hilfe > Einrichtungshilfe …**.
+
 **Mit OctoPrint verbinden**
 
 1. Starte AshtaPrint. Nutzt du OctoPi mit den üblichen Einstellungen, erscheint im Tab „OctoPrint“ gleich die gewohnte Oberfläche.

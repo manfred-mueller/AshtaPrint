@@ -16,6 +16,8 @@ internal sealed class Einstellungen
     public string SchluesselGeschuetzt { get; set; } = "";
     public string KiSchluesselGeschuetzt { get; set; } = "";
     public string KiModell { get; set; } = GeminiAnbieter.StandardModell;
+    /// <summary>„Beim Start nicht mehr zeigen“ in der Einrichtungshilfe.</summary>
+    public bool EinrichtungAusgeblendet { get; set; }
     public string LetztesFilament { get; set; } = "PETG";
     public List<Filament> Filamente { get; set; } = Filament.Vorgaben();
     public Drucker Drucker { get; set; } = Drucker.Ender3Pro;
