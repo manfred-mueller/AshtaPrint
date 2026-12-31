@@ -93,29 +93,5 @@ public static class Regeln
         return [.. liste.OrderByDescending(b => b.Stufe)];
     }
 
-    /// <summary>
-    /// Wann der laufende Druck fertig ist, nach OctoPrint und nach der Vorhersage des Slicers. Null, solange es dazu nichts zu sagen gibt.
-    /// Die bisherige Druckzeit von OctoPrint enthält keine Pausen, die Vorhersage verschiebt sich dadurch von selbst mit.
-    /// </summary>
-    public static string? Fertigzeit(DruckStatus s, TimeSpan? vorhersage, DateTime jetzt)
-    {
-        if (s.Zustand != "Printing") return null;
-        var teile = new List<string>();
-        if (s.Rest is { } rest) teile.Add($"{Uhr(rest)} laut OctoPrint");
-        if (vorhersage is { } v && s.Gedruckt is { } g)
-        {
-            if (v > g) teile.Add($"{Uhr(v - g)} laut Cura");
-            else if (teile.Count > 0) teile.Add("die Vorhersage von Cura ist schon vorbei");
-        }
-        return teile.Count == 0 ? null : "Fertig " + string.Join(", ", teile);
-
-        string Uhr(TimeSpan rest)
-        {
-            var t = jetzt + rest;
-            int tage = (t.Date - jetzt.Date).Days;
-            return (tage == 0 ? "" : tage == 1 ? "morgen " : $"am {t:dd.MM.} ") + $"gegen {t:HH:mm} Uhr";
-        }
-    }
-
     public static string Zeit(TimeSpan? t) => t is { } v ? $"{(int)v.TotalHours} h {v.Minutes:00} min" : "unbekannt";
 }

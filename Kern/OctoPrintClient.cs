@@ -7,7 +7,7 @@ using System.Text.Json;
 namespace AshtaPrint.Kern;
 
 public sealed record DruckStatus(string Zustand, double? Duese, double? DueseSoll, double? Bett, double? BettSoll,
-    string? Datei, string? DateiOrt, string? DateiPfad, double? Prozent, TimeSpan? Rest, string? Fehler, TimeSpan? Gedruckt = null)
+    string? Datei, string? DateiOrt, string? DateiPfad, double? Prozent, TimeSpan? Rest, string? Fehler, TimeSpan? Gedruckt = null, long? Position = null)
 {
     /// <summary>Zustand auf Deutsch. Unbekannte Texte bleiben, wie OctoPrint sie liefert.</summary>
     public string ZustandDeutsch => Zustand switch
@@ -186,7 +186,8 @@ public sealed class OctoPrintClient : IDisposable
             Zahl(fortschritt, "completion"),
             Zahl(fortschritt, "printTimeLeft") is { } s ? TimeSpan.FromSeconds(s) : null,
             Text(j, "error"),
-            Zahl(fortschritt, "printTime") is { } g ? TimeSpan.FromSeconds(g) : null);
+            Zahl(fortschritt, "printTime") is { } g ? TimeSpan.FromSeconds(g) : null,
+            (long?)Zahl(fortschritt, "filepos"));
     }
 
     /// <summary>Letzte Fehlermeldung, die OctoPrint kennt. Null, wenn es keine gibt oder OctoPrint zu alt dafür ist.</summary>
@@ -226,7 +227,7 @@ public sealed class OctoPrintClient : IDisposable
     /// <summary>Lädt eine G-Code-Datei vom Pi und wertet sie aus.</summary>
     public async Task<GcodeInfo> DateiLesenAsync(string ort, string pfad, CancellationToken ct = default)
     {
-        using var r = await DownloadAsync(ort, pfad, null, ct);
+        using var r = await DownloadAsync(ort, pfad, null, null, ct);
         await using var s = await r.Content.ReadAsStreamAsync(ct);
         return await GcodeInfo.LesenAsync(s, ct);
     }
@@ -235,7 +236,7 @@ public sealed class OctoPrintClient : IDisposable
     public async Task<TimeSpan?> VorhersageAsync(string pfad, CancellationToken ct = default)
     {
         const int anfang = 8 * 1024;
-        using var r = await DownloadAsync("local", pfad, anfang, ct);
+        using var r = await DownloadAsync("local", pfad, 0, anfang, ct);
         await using var s = await r.Content.ReadAsStreamAsync(ct);
         // Kennt der Server keine Teilabrufe, schickt er alles. Auch dann nur den Anfang lesen.
         var b = new byte[anfang];
@@ -243,7 +244,20 @@ public sealed class OctoPrintClient : IDisposable
         return (await GcodeInfo.LesenAsync(new MemoryStream(b, 0, n), ct)).Druckzeit;
     }
 
-    private async Task<HttpResponseMessage> DownloadAsync(string ort, string pfad, int? anfang, CancellationToken ct)
+    /// <summary>Ein Stück aus der Mitte einer Datei auf dem Pi. Null, wenn der Server keine Teilabrufe kann, die ganze Datei wird dafür nie geladen.</summary>
+    public async Task<byte[]?> StueckAsync(string pfad, long von, int laenge, CancellationToken ct = default)
+    {
+        using var r = await DownloadAsync("local", pfad, von, laenge, ct);
+        // Umfasst das Stück die ganze Datei, antwortet OctoPrint mit 200 statt 206.
+        bool ganz = von == 0 && r.StatusCode == HttpStatusCode.OK && r.Content.Headers.ContentLength <= laenge;
+        if (!ganz && (r.StatusCode != HttpStatusCode.PartialContent || r.Content.Headers.ContentRange?.From != von)) return null;
+        await using var s = await r.Content.ReadAsStreamAsync(ct);
+        var b = new byte[laenge];
+        int n = await s.ReadAtLeastAsync(b, laenge, throwOnEndOfStream: false, ct);
+        return b[..n];
+    }
+
+    private async Task<HttpResponseMessage> DownloadAsync(string ort, string pfad, long? von, int? laenge, CancellationToken ct)
     {
         var teil = string.Join('/', pfad.Split('/').Select(Uri.EscapeDataString));
         using var eintrag = await JsonAsync($"api/files/{Uri.EscapeDataString(ort)}/{teil}", ct);
@@ -252,7 +266,7 @@ public sealed class OctoPrintClient : IDisposable
         // Den Schlüssel nur an den eigenen Server schicken, auch wenn der Link anders lautet.
         var ziel = new Uri(_basis, new Uri(_basis, link).PathAndQuery);
         using var anfrage = new HttpRequestMessage(HttpMethod.Get, ziel);
-        if (anfang is { } a) anfrage.Headers.Range = new RangeHeaderValue(0, a - 1);
+        if (von is { } v && laenge is { } l) anfrage.Headers.Range = new RangeHeaderValue(v, v + l - 1);
         var r = await _http.SendAsync(anfrage, HttpCompletionOption.ResponseHeadersRead, ct);
         try { Pruefen(r); }
         catch { r.Dispose(); throw; }
