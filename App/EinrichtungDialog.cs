@@ -111,7 +111,7 @@ internal sealed class EinrichtungDialog : Form
         if (octoprint && _verbunden) _octo.Zeige(true, $"OctoPrint ist erreichbar und mit AshtaPrint verbunden.");
         else if (octoprint) _octo.Zeige(false, "OctoPrint ist erreichbar, aber noch nicht mit AshtaPrint verbunden. In deinem Browser bestätigst du die Verbindung einmal.",
             ("Verbinden …", () => { Verbinden = true; DialogResult = DialogResult.OK; }));
-        else if (rechner) _octo.Zeige(false, $"Unter {_adresse} antwortet ein Rechner, aber kein bereites OctoPrint. Vielleicht startet es gerade noch. Sonst prüfe die Adresse im Tab „Assistent“.", NochEinmal);
+        else if (rechner) _octo.Zeige(false, $"Unter {_adresse} antwortet ein Rechner, aber kein bereites OctoPrint. Vielleicht startet es gerade noch. Sonst prüfe die Adresse im Tab „Drucken“.", NochEinmal);
         else _octo.Zeige(false, $"Unter {_adresse} antwortet kein OctoPrint. Hast du OctoPrint schon?", ("Ja", Hilfe), ("Nein", KeinOctoPrint));
     }
 
@@ -120,7 +120,7 @@ internal sealed class EinrichtungDialog : Form
     private void Hilfe() => _octo.Zeige(false,
         "• Ist der Raspberry Pi eingeschaltet? Nach dem Einschalten braucht er ein bis zwei Minuten.\n" +
         "• Sind Pi und PC im selben Netzwerk?\n" +
-        $"• Öffnet dein Browser OctoPrint unter {_adresse}? Oft hilft die IP-Adresse statt des Namens, zum Beispiel http://192.168.178.50. Sie steht in der Geräteliste deines Routers. Trage sie im Tab „Assistent“ ein und klicke auf „Verbinden“.",
+        $"• Öffnet dein Browser OctoPrint unter {_adresse}? Oft hilft die IP-Adresse statt des Namens, zum Beispiel http://192.168.178.50. Sie steht in der Geräteliste deines Routers. Trage sie im Tab „Drucken“ ein und klicke auf „Verbinden“.",
         NochEinmal, ("Im Browser öffnen", () => _oeffnen(OctoPrintClient.BasisAdresse(_adresse).ToString())));
 
     private void KeinOctoPrint() => _octo.Zeige(false,

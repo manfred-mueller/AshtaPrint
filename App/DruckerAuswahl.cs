@@ -92,7 +92,7 @@ internal sealed class DruckerAuswahl : Form
         _liste.EndUpdate();
         _ok.Enabled = wahl is not null;
         _leer.Text = treffer.Count == 0
-            ? "Nicht gefunden. Über „Eigener Drucker …“ im Tab „Assistent“ trägst du seine Werte selbst ein."
+            ? "Nicht gefunden. Über „Eigener Drucker …“ im Tab „Drucken“ trägst du seine Werte selbst ein."
             : "Die Temperaturen sind vorsichtige Obergrenzen. Hast du die Düse umgebaut, nimm „Eigener Drucker …“.";
     }
 }

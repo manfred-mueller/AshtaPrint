@@ -2,7 +2,7 @@ using AshtaPrint.Kern;
 
 namespace AshtaPrint;
 
-/// <summary>Zeile zum Auswählen einer Kamera, für die Tabs „KI“ und „Tagebuch“.</summary>
+/// <summary>Zeile zum Auswählen einer Kamera, für die Tabs „KI-Assistent“ und „Tagebuch“.</summary>
 internal sealed class KameraWahl : FlowLayoutPanel
 {
     private readonly ComboBox _welche = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 150, Anchor = AnchorStyles.Left };

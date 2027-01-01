@@ -55,7 +55,7 @@ internal sealed class Hauptfenster : Form
     private int _pruefLauf;
     private readonly Restzeit _restzeit = new();
     private readonly TabControl _tabs;
-    private readonly TabPage _tabWeb, _tabAssistent;
+    private readonly TabPage _tabWeb, _tabDrucken;
     private readonly string? _startDatei;
     private bool _fragtGerade;
     private bool _nachDruckAus, _ausschaltDialog;
@@ -77,8 +77,8 @@ internal sealed class Hauptfenster : Form
         tabWeb.Controls.Add(_web);
         tabWeb.Controls.Add(_startbild);
         _startbild.Zeige(SucheText);
-        var tabHilfe = _tabAssistent = new TabPage("Assistent") { Padding = new Padding(8), AllowDrop = true };
-        tabHilfe.Controls.Add(BaueAssistent());
+        var tabHilfe = _tabDrucken = new TabPage("Drucken") { Padding = new Padding(8), AllowDrop = true };
+        tabHilfe.Controls.Add(BaueDrucken());
         tabs.TabPages.Add(tabWeb);
         tabs.TabPages.Add(new KamerasSeite(() => _e, () => _client, Speichern, _ende.Token));
         tabs.TabPages.Add(tabHilfe);
@@ -148,7 +148,7 @@ internal sealed class Hauptfenster : Form
         return m;
     }
 
-    private Control BaueAssistent()
+    private Control BaueDrucken()
     {
         static FlowLayoutPanel Zeile(params Control[] c)
         {
@@ -219,7 +219,7 @@ internal sealed class Hauptfenster : Form
             if (d.NichtMehrZeigen != _e.EinrichtungAusgeblendet) { _e.EinrichtungAusgeblendet = d.NichtMehrZeigen; Speichern(); }
         }
         if (!verbinden) return;
-        _tabs.SelectedTab = _tabAssistent;
+        _tabs.SelectedTab = _tabDrucken;
         _adresse.Text = adresse;
         _verbinden.PerformClick();
     }
@@ -231,7 +231,7 @@ internal sealed class Hauptfenster : Form
         if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
         Activate();
         if (datei is null) return;
-        _tabs.SelectedTab = _tabAssistent;
+        _tabs.SelectedTab = _tabDrucken;
         await PruefePcAsync(datei);
     }
 
@@ -456,7 +456,7 @@ internal sealed class Hauptfenster : Form
         catch (Exception ex) when (!IsDisposed)
         {
             _webSuche++;   // beendet die Suche
-            _startbild.Zeige("Die OctoPrint-Ansicht ließ sich nicht starten", "Der Tab „Assistent“ geht trotzdem.\n\n" + Klartext.Fuer(ex));
+            _startbild.Zeige("Die OctoPrint-Ansicht ließ sich nicht starten", "Der Tab „Drucken“ geht trotzdem.\n\n" + Klartext.Fuer(ex));
         }
         catch { /* Fenster wurde während des Starts geschlossen */ }
     }
@@ -506,7 +506,7 @@ internal sealed class Hauptfenster : Form
     }
 
     private void KeinKontakt() => _startbild.Zeige("Kein Kontakt zu OctoPrint",
-        $"Ist OctoPrint gestartet? Gesucht wird unter {_webBasis}\nAshtaPrint versucht es alle paar Sekunden erneut. Die Adresse änderst du im Tab „Assistent“.", knopf: true);
+        $"Ist OctoPrint gestartet? Gesucht wird unter {_webBasis}\nAshtaPrint versucht es alle paar Sekunden erneut. Die Adresse änderst du im Tab „Drucken“.", knopf: true);
 
     /// <summary>
     /// Prüft den Anschluss selbst, weil der Browser erst nach vielen Sekunden aufgibt. Antwortet der Rechner,

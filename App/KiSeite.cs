@@ -5,7 +5,7 @@ namespace AshtaPrint;
 /// <summary>Was die KI-Seite vom Hauptfenster braucht.</summary>
 internal sealed record DruckKontext(Filament Filament, Drucker Drucker, GcodeInfo? Datei, string Dateiname, OctoPrintClient? Pi);
 
-/// <summary>Tab „KI“: Foto und Frage zusammenstellen, Vorschau zeigen, erst auf Klick senden.</summary>
+/// <summary>Tab „KI-Assistent“: Foto und Frage zusammenstellen, Vorschau zeigen, erst auf Klick senden.</summary>
 internal sealed class KiSeite : TabPage
 {
     private readonly PictureBox _bild = new() { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom, BorderStyle = BorderStyle.FixedSingle };
@@ -40,14 +40,14 @@ internal sealed class KiSeite : TabPage
     private int _leseNr;
     private bool _liest;
 
-    /// <summary>Eintrag der Auswahl. Ohne Pi-Datei ist es „nicht angegeben“ oder die Datei aus dem Tab „Assistent“.</summary>
-    private sealed record Wahl(string Text, PiDatei? Pi = null, bool Assistent = false)
+    /// <summary>Eintrag der Auswahl. Ohne Pi-Datei ist es „nicht angegeben“ oder die Datei aus dem Tab „Drucken“.</summary>
+    private sealed record Wahl(string Text, PiDatei? Pi = null, bool Geprueft = false)
     {
         public override string ToString() => Text;
-        public bool Gleich(Wahl? w) => w is not null && w.Assistent == Assistent && w.Pi?.Pfad == Pi?.Pfad;
+        public bool Gleich(Wahl? w) => w is not null && w.Geprueft == Geprueft && w.Pi?.Pfad == Pi?.Pfad;
     }
 
-    public KiSeite(Func<DruckKontext> kontext, Func<Einstellungen> einstellungen, Action speichern, Tagebuch tagebuch, CancellationToken ende) : base("KI")
+    public KiSeite(Func<DruckKontext> kontext, Func<Einstellungen> einstellungen, Action speichern, Tagebuch tagebuch, CancellationToken ende) : base("KI-Assistent")
     {
         (_kontext, _einstellungen, _speichern, _tagebuch, _ende) = (kontext, einstellungen, speichern, tagebuch, ende);
         Padding = new Padding(8);
@@ -132,7 +132,7 @@ internal sealed class KiSeite : TabPage
 
     private GcodeInfo? Einstellungen(DruckKontext k) => _druck.SelectedItem switch
     {
-        Wahl { Assistent: true } => k.Datei,
+        Wahl { Geprueft: true } => k.Datei,
         Wahl { Pi: not null } => _piInfo,
         _ => null,
     };
@@ -142,7 +142,7 @@ internal sealed class KiSeite : TabPage
     {
         var k = _kontext();
         var neu = new List<Wahl> { new("Nicht angegeben, ohne Einstellungen senden") };
-        if (k.Datei is not null) neu.Add(new($"Aus dem Tab „Assistent“: {Kurz(k.Dateiname)}", Assistent: true));
+        if (k.Datei is not null) neu.Add(new($"Aus dem Tab „Drucken“: {Kurz(k.Dateiname)}", Geprueft: true));
         neu.AddRange(_piDateien.Take(50).Select(d => new Wahl(
             $"{Kurz(d.Name)}  ({(d.Gedruckt is { } g ? $"{(d.Erfolg ? "gedruckt" : "abgebrochen")} {g.LocalDateTime:dd.MM. HH:mm}" : (d.Hochgeladen is { } h ? $"hochgeladen {h.LocalDateTime:dd.MM. HH:mm}, " : "") + "kein Druck verzeichnet")})", d)));
         if (neu.SequenceEqual(_druck.Items.Cast<Wahl>())) return;
@@ -160,7 +160,7 @@ internal sealed class KiSeite : TabPage
     private async Task ListeLadenAsync()
     {
         if (_listeLaeuft || _liest) return;
-        if (_kontext().Pi is not { } pi) { _druckStand = "Für die Liste erst im Tab „Assistent“ verbinden"; Aktualisieren(); return; }
+        if (_kontext().Pi is not { } pi) { _druckStand = "Für die Liste erst im Tab „Drucken“ verbinden"; Aktualisieren(); return; }
         _listeLaeuft = true;
         _neuLaden.Enabled = false;
         try
@@ -223,7 +223,7 @@ internal sealed class KiSeite : TabPage
         if (_liest) { Melden("Einen Moment noch, die Einstellungen werden gerade vom Pi gelesen."); return; }
         var k = _kontext();
         var pi = (_druck.SelectedItem as Wahl)?.Pi;
-        var datei = _druck.SelectedItem switch { Wahl { Assistent: true } => k.Dateiname, Wahl { Pi: { } d } => d.Name, _ => "" };
+        var datei = _druck.SelectedItem switch { Wahl { Geprueft: true } => k.Dateiname, Wahl { Pi: { } d } => d.Name, _ => "" };
         var notiz = _frage.Text.Trim();
         if (_letzteAntwort is { } a) notiz = (notiz + "\nVorschlag der KI: " + a.Vorschlag).Trim();
         if (_jpeg is null && notiz.Length == 0 && datei.Length == 0) { Melden("Es gibt noch nichts einzutragen. Wähle zuerst ein Foto oder einen Druck."); return; }

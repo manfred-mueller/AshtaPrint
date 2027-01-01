@@ -7,9 +7,9 @@ Zur Auswahl stehen 134 Drucker von 20 Herstellern und die Materialien PLA, PETG,
 Meldet der Drucker einen Fehler, sagt „Fehler erklären …“ auf Deutsch, was er bedeutet und was du prüfen kannst. Das geht ohne KI.
 Vor langen Drucken rechnet der „Startcheck“ aus, ob das Filament reicht und wann der Druck fertig ist, und führt dich durch eine kurze Liste zum Abhaken. Im Tab „Tagebuch“ hältst du Einstellungen, Foto, Ergebnis und Notiz je Druck fest. Das Tagebuch liegt nur auf deinem PC, unter `%LocalAppData%\AshtaPrint\Tagebuch`.
 Aus Cura kommt die Druckdatei [mit einem Klick zur Prüfung](#mit-cura-verbinden) und von dort weiter zu OctoPrint.
-Die KI liest nur mit und löst am Drucker nichts aus. Auch der Assistent tut das nur an zwei Stellen, die du selbst anklickst: [„Hochladen und drucken …“](#hochladen-und-drucken) und [„Alles ausschalten …“](#alles-ausschalten). Im Tab „OctoPrint“ siehst du die normale OctoPrint-Oberfläche. Dort bedienst du den Drucker wie gewohnt selbst, auch mit „Drucken“ und „Abbruch“. Microsoft Defender SmartScreen ist in diesem Tab ausgeschaltet, Links nach außen öffnen sich in deinem normalen Browser.
+Die KI liest nur mit und löst am Drucker nichts aus. Auch AshtaPrint selbst tut das nur an zwei Stellen, die du selbst anklickst: [„Hochladen und drucken …“](#hochladen-und-drucken) und [„Alles ausschalten …“](#alles-ausschalten). Im Tab „OctoPrint“ siehst du die normale OctoPrint-Oberfläche. Dort bedienst du den Drucker wie gewohnt selbst, auch mit „Drucken“ und „Abbruch“. Microsoft Defender SmartScreen ist in diesem Tab ausgeschaltet, Links nach außen öffnen sich in deinem normalen Browser.
 
-Im Tab „KI“ beurteilt Google Gemini auf Wunsch das Foto eines Testdrucks und schlägt genau eine Änderung vor.
+Im Tab „KI-Assistent“ beurteilt Google Gemini auf Wunsch das Foto eines Testdrucks und schlägt genau eine Änderung vor.
 Dafür brauchst du einen [eigenen Schlüssel aus Google AI Studio](#eigenen-gemini-schlüssel-einrichten). Wählst du den passenden Druck aus der Liste vom Pi, kennt die KI auch deine Einstellungen. Gesendet wird erst auf Klick und nur, was die Vorschau zeigt.
 Fotos kannst du hineinziehen, auch direkt von einem per USB angeschlossenen Handy. Sie werden vorher verkleinert und von Metadaten wie dem Aufnahmeort befreit. Hat dein OctoPrint eine Kamera, holt „Kamerabild“ das aktuelle Bild mit einem Klick. [Weitere Kameras](#weitere-kameras-einrichten) gehen auch.
 Auf Wunsch sendest du Einstellungen und Notizen bewerteter Drucke aus dem Tagebuch mit, damit die KI weiß, was bei dir funktioniert. Das ist ab Werk aus.
@@ -30,13 +30,13 @@ Beim ersten Start zeigt die **Einrichtungshilfe**, ob Cura und OctoPrint bereit 
 **Mit OctoPrint verbinden**
 
 1. Starte AshtaPrint. Nutzt du OctoPi mit den üblichen Einstellungen, erscheint im Tab „OctoPrint“ gleich die gewohnte Oberfläche.
-2. Öffne den Tab „Assistent“. Bei „OctoPrint-Adresse“ steht `http://octopi.local`. Rufst du OctoPrint im Browser unter einer anderen Adresse auf, trage diese ein.
+2. Öffne den Tab „Drucken“. Bei „OctoPrint-Adresse“ steht `http://octopi.local`. Rufst du OctoPrint im Browser unter einer anderen Adresse auf, trage diese ein.
 3. Klicke auf **Verbinden**. In deinem Browser öffnet sich eine Seite von OctoPrint. Melde dich dort an, falls nötig, und erlaube AshtaPrint den Zugriff.
-4. Zeigt der Tab „Assistent“ danach den Zustand und die Temperaturen des Druckers, bist du verbunden. Das machst du nur einmal, AshtaPrint merkt sich die Verbindung.
+4. Zeigt der Tab „Drucken“ danach den Zustand und die Temperaturen des Druckers, bist du verbunden. Das machst du nur einmal, AshtaPrint merkt sich die Verbindung.
 
 **Die erste Datei prüfen**
 
-1. Wähle im Tab „Assistent“ deinen Drucker und dein Filament.
+1. Wähle im Tab „Drucken“ deinen Drucker und dein Filament.
 2. Klicke auf **Datei vom PC prüfen …** oder ziehe eine G-Code-Datei in das Fenster. Hast du in OctoPrint schon eine Datei gewählt, nimm **Gewählte Datei in OctoPrint prüfen**.
 3. Steht dort eine Warnung, nennt die rechte Spalte den passenden Wert und wo du ihn in Cura einträgst. Klickst du auf eine Zeile, steht darunter, was sie bedeutet. Ein **Tipp** ist kein Fehler, er spart zum Beispiel nur Zeit.
 
@@ -78,12 +78,12 @@ Nach dem Slicen klickst du in Cura auf den kleinen Pfeil neben dem blauen Knopf 
 
 ## Eigenen Gemini-Schlüssel einrichten
 
-Den Schlüssel brauchst du nur für den Tab „KI“. Alles andere geht ohne.
+Den Schlüssel brauchst du nur für den Tab „KI-Assistent“. Alles andere geht ohne.
 
 1. Öffne [Google AI Studio, Seite „API Keys“](https://aistudio.google.com/apikey) und melde dich mit deinem Google-Konto an. Google verlangt ein Mindestalter von 18 Jahren.
 2. Bestätige die Nutzungsbedingungen. Neue Nutzer bekommen dabei automatisch ein Projekt und einen Schlüssel. Sonst klicke auf **Create API key**.
 3. Kopiere den Schlüssel.
-4. Klicke in AshtaPrint im Tab „KI“ auf **Schlüssel …**, füge ihn ein und klicke auf **Speichern**.
+4. Klicke in AshtaPrint im Tab „KI-Assistent“ auf **Schlüssel …**, füge ihn ein und klicke auf **Speichern**.
 
 Windows speichert den Schlüssel verschlüsselt für dein Benutzerkonto. Behandle ihn wie ein Passwort: nicht weitergeben, nicht in Screenshots oder Fehlerberichten zeigen. Ist er doch einmal öffentlich geworden, lege in AI Studio einen neuen an und schalte den alten ab.
 
@@ -112,7 +112,7 @@ Bei einer http-Adresse gehen Bild und je nach Kamera auch das Passwort unverschl
 
 ## Alles ausschalten
 
-Der Knopf **Alles ausschalten …** im Tab „Assistent“ schaltet der Reihe nach die Heizungen aus, wartet, bis die Düse unter 50 °C ist, fährt den Raspberry Pi herunter und schaltet danach Steckdosen aus. Läuft ein Druck, passiert nichts. Im Zweifel bleibt der Strom an, zum Beispiel wenn der Pi noch antwortet.
+Der Knopf **Alles ausschalten …** im Tab „Drucken“ schaltet der Reihe nach die Heizungen aus, wartet, bis die Düse unter 50 °C ist, fährt den Raspberry Pi herunter und schaltet danach Steckdosen aus. Läuft ein Druck, passiert nichts. Im Zweifel bleibt der Strom an, zum Beispiel wenn der Pi noch antwortet.
 
 **Rechte in OctoPrint:** Der Benutzer, mit dem AshtaPrint verbunden ist, braucht die Rechte „System“ (Pi herunterfahren) und „Steuerung“ (Heizungen aus). Administratoren haben beide.
 
