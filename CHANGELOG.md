@@ -10,6 +10,7 @@
 - **Lüfter und Tempo geprüft.** AshtaPrint liest beides aus der Druckdatei, auch für die erste Schicht. Das Tempo prüft es nur bei einfachen Druckern bis 240 °C, neuere schaffen sehr unterschiedlich viel. Lässt sich ohne sichtbaren Nachteil Zeit sparen, steht das als eigener Tipp unter den Warnungen.
 - **Fehlermeldungen auf Deutsch.** Bisher kamen an manchen Stellen englische Texte von Windows und .NET durch, zum Beispiel wenn OctoPrint nicht rechtzeitig antwortet.
 - **Klarere Namen.** Der Tab „Assistent“ heißt jetzt „Drucken“, der Tab „KI“ heißt „KI-Assistent“.
+- **KI-Antworten gekennzeichnet.** Über jeder Antwort im Tab „KI-Assistent“ steht, dass sie von Google Gemini erzeugt ist und Fehler enthalten kann.
 - **Buildnummer.** Unter „Über AshtaPrint“ steht hinter der Version eine Buildnummer. So lassen sich Testfassungen derselben Version unterscheiden.
 - **Einrichtungshilfe.** Fehlt Cura, die Erweiterung darin oder die Verbindung zu OctoPrint, hilft beim Start ein Fenster weiter. Auf Klick installiert es Cura mit WinGet oder öffnet eine Anleitung für OctoPrint. Es lässt sich abschalten und steht jederzeit unter „Hilfe“.
 - **Hochladen und drucken.** Eine geprüfte Datei vom PC geht mit einem Klick zu OctoPrint. „Hochladen und drucken …“ startet auch den Druck, aber erst nach einer Rückfrage. Hochgeladen wird genau die Datei, die geprüft wurde. Liegt sie schon auf dem Pi, startet „Drucken …“ sie ohne erneutes Hochladen.

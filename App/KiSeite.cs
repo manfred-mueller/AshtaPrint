@@ -23,6 +23,8 @@ internal sealed class KiSeite : TabPage
     private readonly Button _insTagebuch = new() { Text = "Ins Tagebuch", AutoSize = true };
     private readonly CheckBox _erfahrungen = new() { Text = "Bewertete Drucke aus dem Tagebuch mitsenden", AutoSize = true };
     private readonly Label _stand = new() { AutoSize = true };
+    /// <summary>Steht fest über jeder Antwort, auch wenn man darin scrollt. Bei Fehlermeldungen ist sie aus, die stammen nicht von der KI.</summary>
+    private readonly Label _herkunft = new() { Text = "KI-generiert von Google Gemini, kann Fehler enthalten.", AutoSize = true, Margin = new Padding(3, 6, 3, 2), Visible = false };
     private readonly RichTextBox _antwort = new() { Dock = DockStyle.Fill, ReadOnly = true, DetectUrls = false };
 
     private readonly Func<DruckKontext> _kontext;
@@ -108,7 +110,7 @@ internal sealed class KiSeite : TabPage
             (Text("Welcher Druck ist auf dem Foto? Dann kennt die KI deine Einstellungen."), SizeType.AutoSize, 0), (Zeile(_druck, _neuLaden), SizeType.AutoSize, 0), (_erfahrungen, SizeType.AutoSize, 0),
             (Text("Genau das wird gesendet, dazu das Foto links:"), SizeType.AutoSize, 0), (_vorschau, SizeType.Percent, 35),
             (Zeile(_senden, _insTagebuch, _schluessel, _stand), SizeType.AutoSize, 0),
-            (_antwort, SizeType.Percent, 65));
+            (_herkunft, SizeType.AutoSize, 0), (_antwort, SizeType.Percent, 65));
         var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
@@ -275,6 +277,7 @@ internal sealed class KiSeite : TabPage
         _senden.Enabled = false;
         _stand.Text = "Gemini überlegt …";
         _antwort.Clear();
+        _herkunft.Visible = false;
         _letzteAntwort = null;
         try
         {
@@ -310,6 +313,7 @@ internal sealed class KiSeite : TabPage
             Absatz("\n" + titel, fett: true);
             foreach (var p in punkte) Absatz("• " + p);
         }
+        _herkunft.Visible = true;
         _antwort.Clear();
         Absatz("Deine Frage: " + (text.Trim().Length > 0 ? text.Trim() : KiTexte.FrageStandard) + "\n", farbe: SystemColors.GrayText);
         Absatz(a.Vorschlag, fett: true);
@@ -319,7 +323,7 @@ internal sealed class KiSeite : TabPage
         Liste("Sicher zu sehen", a.Sicher);
         Liste("Vielleicht", a.Vielleicht);
         Liste("Auf dem Foto nicht erkennbar", a.NichtErkennbar);
-        Absatz("\nDie KI kann sich irren. Ändere nur eine Sache und drucke dann einen neuen Test.");
+        Absatz("\nÄndere nur eine Sache und drucke dann einen neuen Test.");
         _antwort.Select(0, 0);
         _antwort.ScrollToCaret();
     }
