@@ -98,7 +98,7 @@ internal sealed class LivebildAnsicht : Panel
         {
             if (IsDisposed || ct.IsCancellationRequested) return;
             Aufraeumen();
-            Zeige($"Das Livebild von „{_kamera.Name}“ geht gerade nicht.\n\n{ex.Message}");
+            Zeige($"Das Livebild von „{_kamera.Name}“ geht gerade nicht.\n\n{Klartext.Fuer(ex)}");
         }
     }
 

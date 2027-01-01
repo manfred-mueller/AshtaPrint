@@ -85,7 +85,7 @@ internal sealed class KameraWahl : FlowLayoutPanel
         {
             if (IsDisposed) return;
             Gescheitert?.Invoke();
-            MessageBox.Show(this, $"Von „{k.Name}“ kam kein Bild.\n\n{ex.Message}", Program.Titel, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, $"Von „{k.Name}“ kam kein Bild.\n\n{Klartext.Fuer(ex)}", Program.Titel, MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         finally { _laeuft = false; if (!IsDisposed) Knoepfe(); }
     }

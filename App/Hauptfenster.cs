@@ -456,7 +456,7 @@ internal sealed class Hauptfenster : Form
         catch (Exception ex) when (!IsDisposed)
         {
             _webSuche++;   // beendet die Suche
-            _startbild.Zeige("Die OctoPrint-Ansicht ließ sich nicht starten", "Der Tab „Assistent“ geht trotzdem.\n\n" + ex.Message);
+            _startbild.Zeige("Die OctoPrint-Ansicht ließ sich nicht starten", "Der Tab „Assistent“ geht trotzdem.\n\n" + Klartext.Fuer(ex));
         }
         catch { /* Fenster wurde während des Starts geschlossen */ }
     }
@@ -561,7 +561,7 @@ internal sealed class Hauptfenster : Form
         // Nur Webadressen: Eine Seite soll über Windows keine anderen Programme starten können.
         if (!Uri.TryCreate(adresse, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https")) return;
         try { Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); }
-        catch (System.ComponentModel.Win32Exception ex) { _status.Text = "Der Browser ließ sich nicht öffnen: " + ex.Message; }
+        catch (System.ComponentModel.Win32Exception ex) { _status.Text = "Der Browser ließ sich nicht öffnen: " + Klartext.Fuer(ex); }
     }
 
     private async Task VerbindenAsync()
@@ -590,7 +590,7 @@ internal sealed class Hauptfenster : Form
             await WebAsync(adresse);
         }
         catch (OperationCanceledException) when (_ende.IsCancellationRequested) { }
-        catch (Exception ex) { _status.Text = "Verbindung fehlgeschlagen: " + ex.Message; }
+        catch (Exception ex) { _status.Text = "Verbindung fehlgeschlagen: " + Klartext.Fuer(ex); }
         finally { if (!IsDisposed) _verbinden.Enabled = true; }
     }
 
@@ -605,7 +605,7 @@ internal sealed class Hauptfenster : Form
             _aufPi = null;
             _ausschalten.Enabled = true;
         }
-        catch (ArgumentException ex) { _status.Text = ex.Message; return; }
+        catch (ArgumentException ex) { _status.Text = Klartext.Fuer(ex); return; }
         _takt.Start();
         await StatusAsync();
     }
@@ -625,7 +625,7 @@ internal sealed class Hauptfenster : Form
             // Eigene Zeile mit Beschriftung, sonst wirkt die Restzeit wie eine Angabe zur geprüften Datei darunter.
             if (s.Datei is not null) text += (s.Zustand is "Starting" or "Printing" or "Pausing" or "Paused" or "Resuming" or "Finishing" or "Cancelling" ? "\nLäuft gerade: " : "\nIn OctoPrint gewählt: ") + s.Datei;
             if (s.Prozent is > 0 and < 100) text += $"   |   {s.Prozent:0} %{Restzeit.Text(rest, s.Zustand == "Printing", DateTime.Now)}";
-            if (!string.IsNullOrEmpty(s.Fehler)) text += $"\nFehler: {s.Fehler}\n„Fehler erklären“ sagt dir, was das bedeutet.";
+            if (!string.IsNullOrEmpty(s.Fehler)) text += $"\nFehler: {Fehlerhilfe.Finde(s.Fehler)?.Titel ?? $"Drucker oder OctoPrint meldet „{s.Fehler}“"}\n„Fehler erklären“ sagt dir, was das bedeutet.";
             _status.Text = text;
             _vomPi.Enabled = s.DateiPfad is not null && s.DateiOrt == "local";
             HochladenZeigen();
@@ -637,7 +637,7 @@ internal sealed class Hauptfenster : Form
             _letzter = null;
             _vomPi.Enabled = false;
             HochladenZeigen();
-            _status.Text = "OctoPrint antwortet nicht wie erwartet: " + ex.Message;
+            _status.Text = Klartext.Fuer(ex) + (Klartext.IstVoruebergehend(ex) ? " AshtaPrint versucht es weiter." : "");
         }
         finally { _fragtGerade = false; }
     }
@@ -717,5 +717,5 @@ internal sealed class Hauptfenster : Form
     }
 
     private void Fehler(string text, Exception ex) =>
-        MessageBox.Show(this, text + "\n\n" + ex.Message, Program.Titel, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        MessageBox.Show(this, text + "\n\n" + Klartext.Fuer(ex), Program.Titel, MessageBoxButtons.OK, MessageBoxIcon.Warning);
 }

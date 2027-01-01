@@ -78,7 +78,7 @@ internal sealed class StartcheckDialog : Form
                 eintragen.Text = "Eingetragen";
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            { MessageBox.Show(this, "Der Eintrag ließ sich nicht speichern.\n\n" + ex.Message, Program.Titel, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            { MessageBox.Show(this, "Der Eintrag ließ sich nicht speichern.\n\n" + Klartext.Fuer(ex), Program.Titel, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         };
         _rolle.ValueChanged += (_, _) => Zeige();
         _spule.ValueChanged += (_, _) => Zeige();

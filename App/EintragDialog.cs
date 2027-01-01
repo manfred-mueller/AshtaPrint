@@ -65,7 +65,7 @@ internal sealed class EintragDialog : Form
             _stand.Text = "";
         }
         catch (OperationCanceledException) when (_ende.IsCancellationRequested) { }
-        catch (Exception ex) { if (!IsDisposed) _stand.Text = "Liste vom Pi nicht lesbar: " + ex.Message; }
+        catch (Exception ex) { if (!IsDisposed) _stand.Text = "Liste vom Pi nicht lesbar: " + Klartext.Fuer(ex); }
     }
 
     private async Task EintragenAsync()
@@ -82,7 +82,7 @@ internal sealed class EintragDialog : Form
             {
                 if (IsDisposed) return;
                 _ok.Enabled = _wahl.Enabled = true;
-                _stand.Text = "Einstellungen nicht lesbar: " + ex.Message;
+                _stand.Text = "Einstellungen nicht lesbar: " + Klartext.Fuer(ex);
                 return;
             }
             if (IsDisposed || !Visible) return;   // inzwischen abgebrochen

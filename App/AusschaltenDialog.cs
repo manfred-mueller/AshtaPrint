@@ -102,7 +102,7 @@ internal sealed class AusschaltenDialog : Form
             _stand.Text = "Gefunden. Namen vergibst du auf der Webseite der Shelly.";
         }
         catch (OperationCanceledException) when (_zu.IsCancellationRequested) { }
-        catch (Exception ex) { if (!IsDisposed) _stand.Text = ex.Message; }
+        catch (Exception ex) { if (!IsDisposed) _stand.Text = Klartext.Fuer(ex); }
         finally { if (!IsDisposed) _abfragen.Enabled = true; }
     }
 
@@ -111,7 +111,7 @@ internal sealed class AusschaltenDialog : Form
         var adresse = _adresse.Text.Trim();
         if (adresse.Length == 0) { _e = new(); return true; }
         try { Shelly.Adresse(adresse); }
-        catch (ArgumentException ex) { _stand.Text = ex.Message; return false; }
+        catch (ArgumentException ex) { _stand.Text = Klartext.Fuer(ex); return false; }
         var wahl = _dosen.CheckedItems.Cast<Dose>().ToList();
         // Ein gerade nicht lesbares Passwort nicht durch ein leeres ersetzen.
         var geschuetzt = _passwort.Text == (Einstellungen.ShellyOeffnen(_e.PasswortGeschuetzt) ?? "") ? _e.PasswortGeschuetzt : Einstellungen.ShellySchuetzen(_passwort.Text);
@@ -132,7 +132,7 @@ internal sealed class AusschaltenDialog : Form
             _stand.Text = "Geprüft: Pi und Steckdosen sind bereit.";
             return true;
         }
-        catch (Exception ex) { if (!IsDisposed) _stand.Text = ex.Message; return false; }
+        catch (Exception ex) { if (!IsDisposed) _stand.Text = Klartext.Fuer(ex); return false; }
         finally { if (!IsDisposed) Enabled = true; }
     }
 

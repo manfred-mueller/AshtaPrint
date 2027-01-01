@@ -74,7 +74,7 @@ internal sealed class AusschaltenFenster : Form
                 ? "Angehalten. Der Pi fährt trotzdem herunter, das lässt sich nicht mehr stoppen. An den Steckdosen macht AshtaPrint nichts mehr."
                 : "Angehalten. Der Pi und die Steckdosen bleiben an.");
         }
-        catch (Exception ex) { Ende("Angehalten. " + ex.Message); }
+        catch (Exception ex) { Ende("Angehalten. " + Klartext.Fuer(ex)); }
         finally { shelly?.Dispose(); }
     }
 

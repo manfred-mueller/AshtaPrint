@@ -165,7 +165,7 @@ internal sealed class TagebuchSeite : TabPage
         // Schon jetzt setzen: Die Liste baut sich beim Speichern neu auf und soll das Eingabefeld in Ruhe lassen.
         _e = foto is null ? neu : neu with { HatFoto = true };
         try { _buch.Speichern(neu, foto); _stand.Text = "Gespeichert"; return true; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _e = alt; _stand.Text = "Nicht gespeichert: " + ex.Message; return false; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _e = alt; _stand.Text = "Nicht gespeichert: " + Klartext.Fuer(ex); return false; }
     }
 
     private void Neu()
@@ -183,7 +183,7 @@ internal sealed class TagebuchSeite : TabPage
         if (MessageBox.Show(this, "Diesen Eintrag mit Notiz und Foto löschen? Das lässt sich nicht rückgängig machen.", Program.Titel, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         _spaeter.Stop();
         try { _buch.Loeschen(e); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Melden("Löschen ging nicht.\n\n" + ex.Message); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Melden("Löschen ging nicht.\n\n" + Klartext.Fuer(ex)); }
     }
 
     private void SetzeFoto(Func<byte[]?> laden)
@@ -199,7 +199,7 @@ internal sealed class TagebuchSeite : TabPage
         catch (Exception ex) when (ex is ArgumentException or OutOfMemoryException or ExternalException and not COMException)
         { Melden("Dieses Bildformat geht nicht. Bitte nimm JPG oder PNG. HEIC-Fotos vom iPhone musst du vorher umwandeln."); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException)
-        { Melden("Das Foto ließ sich nicht öffnen.\n\n" + ex.Message); }
+        { Melden("Das Foto ließ sich nicht öffnen.\n\n" + Klartext.Fuer(ex)); }
         finally { UseWaitCursor = false; }
     }
 

@@ -240,7 +240,7 @@ internal sealed class KamerasDialog : Form
             if (IsDisposed) return;
             _holt = false;
             ZeigeBild();
-            Melden($"Von „{k.Name}“ kam kein Bild.\n\n{ex.Message}");
+            Melden($"Von „{k.Name}“ kam kein Bild.\n\n{Klartext.Fuer(ex)}");
         }
         finally { _holt = false; }
     }
@@ -269,7 +269,7 @@ internal sealed class KamerasDialog : Form
         catch (ArgumentException ex)
         {
             if (i != _i) Waehle(i);
-            Melden(ex.Message);
+            Melden(Klartext.Fuer(ex));
             return false;
         }
     }

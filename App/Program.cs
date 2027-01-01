@@ -14,6 +14,11 @@ internal static class Program
         if (platz is null && Einzelstart.Weitergeben(datei)) return;
 
         ApplicationConfiguration.Initialize();
+        // Sonst zeigt Windows Forms bei einem unerwarteten Fehler sein eigenes Fenster, und das ist englisch.
+        Application.ThreadException += (_, a) => MessageBox.Show(
+            $"In {Titel} ist etwas schiefgegangen.\n\n{Kern.Klartext.Fuer(a.Exception)}\n\nDu kannst weiterarbeiten. Geht danach etwas nicht mehr, starte {Titel} neu. Ein laufender Druck geht davon unabhängig weiter.",
+            Titel, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.SetColorMode(SystemColorMode.System);   // hell/dunkel wie Windows
         Application.Run(new Hauptfenster(datei));
     }

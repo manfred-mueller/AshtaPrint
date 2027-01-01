@@ -169,7 +169,7 @@ internal sealed class KiSeite : TabPage
             _druckStand = "";
         }
         catch (OperationCanceledException) when (_ende.IsCancellationRequested) { return; }
-        catch (Exception ex) { _druckStand = "Liste vom Pi nicht lesbar: " + ex.Message; }
+        catch (Exception ex) { _druckStand = "Liste vom Pi nicht lesbar: " + Klartext.Fuer(ex); }
         finally { _listeLaeuft = false; if (!IsDisposed) _neuLaden.Enabled = true; }
         if (!IsDisposed) Aktualisieren();
     }
@@ -189,7 +189,7 @@ internal sealed class KiSeite : TabPage
             var stand = "";
             try { info = await Task.Run(() => pi.DateiLesenAsync("local", d.Pfad, _ende)); }
             catch (OperationCanceledException) when (_ende.IsCancellationRequested) { return; }
-            catch (Exception ex) { stand = "Einstellungen nicht lesbar: " + ex.Message; }
+            catch (Exception ex) { stand = "Einstellungen nicht lesbar: " + Klartext.Fuer(ex); }
             if (IsDisposed || nr != _leseNr) return;
             (_piInfo, _druckStand, _liest) = (info, stand, false);
         }
@@ -215,7 +215,7 @@ internal sealed class KiSeite : TabPage
         catch (Exception ex) when (ex is ArgumentException or OutOfMemoryException or System.Runtime.InteropServices.ExternalException and not System.Runtime.InteropServices.COMException)
         { Melden("Dieses Bildformat geht nicht. Bitte nimm JPG oder PNG. HEIC-Fotos vom iPhone musst du vorher umwandeln."); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
-        { Melden("Das Foto ließ sich nicht öffnen. Kommt es vom Handy, entsperre es und versuch es noch einmal.\n\n" + ex.Message); }
+        { Melden("Das Foto ließ sich nicht öffnen. Kommt es vom Handy, entsperre es und versuch es noch einmal.\n\n" + Klartext.Fuer(ex)); }
     }
 
     private void InsTagebuch()
@@ -237,7 +237,7 @@ internal sealed class KiSeite : TabPage
             _tagebuch.Speichern(e, _jpeg);
             Melden(alt is null ? "Eingetragen. Wie der Druck geworden ist, bewertest du im Tab „Tagebuch“." : "Der offene Eintrag zu diesem Druck ist ergänzt. Bewerten kannst du ihn im Tab „Tagebuch“.");
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Melden("Der Eintrag ließ sich nicht speichern.\n\n" + ex.Message); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Melden("Der Eintrag ließ sich nicht speichern.\n\n" + Klartext.Fuer(ex)); }
     }
 
     private void Einfuegen()
@@ -286,7 +286,7 @@ internal sealed class KiSeite : TabPage
             if (frage.BildJpeg == _jpeg && text == _frage.Text && datei == Einstellungen(_kontext())) _letzteAntwort = a;
         }
         catch (OperationCanceledException) when (_ende.IsCancellationRequested) { }
-        catch (KiFehler ex) { if (!IsDisposed) _antwort.Text = ex.Message; }
+        catch (KiFehler ex) { if (!IsDisposed) _antwort.Text = Klartext.Fuer(ex); }
         finally
         {
             _sendet = false;

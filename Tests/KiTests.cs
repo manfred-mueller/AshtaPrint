@@ -48,7 +48,7 @@ public class KiTests
     [InlineData(HttpStatusCode.BadRequest, """[{"error":{"message":"API key not valid. Please pass a valid API key."}}]""", "lehnt den Schlüssel ab")]
     [InlineData(HttpStatusCode.TooManyRequests, """{"error":{"message":"quota"}}""", "Kontingent")]
     [InlineData(HttpStatusCode.ServiceUnavailable, "<html>", "Störung")]
-    [InlineData(HttpStatusCode.NotFound, """{"error":{"message":"model not found"}}""", "model not found")]
+    [InlineData(HttpStatusCode.NotFound, """{"error":{"message":"model not found"}}""", "kennt das KI-Modell nicht mehr")]
     [InlineData(HttpStatusCode.OK, "kein json", "nicht lesbar")]
     [InlineData(HttpStatusCode.OK, "{}", "nicht lesbar")]
     public async Task Fehler_sind_verstaendlich(HttpStatusCode code, string text, string erwartet)
