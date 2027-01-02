@@ -113,6 +113,12 @@ function App() {
     catch (x) { sage(x.message, true); }
     holen();
   }
+  async function entfernen(k) {
+    setDialog(null);
+    try { await api('entfernen', { id: k.id }); setSeite('uebersicht'); sage(k.name + ' ist aus der Liste entfernt'); }
+    catch (x) { sage(x.message, true); }
+    holen();
+  }
   const waehle = id => setWahl(w => w.includes(id) ? w.filter(x => x !== id) : [...w, id]);
   // Entfernte Kameras dürfen nicht unsichtbar ausgewählt bleiben.
   const gewaehlt = wahl.filter(id => kameras.some(k => k.id === id && yi(k)));
@@ -134,6 +140,9 @@ function App() {
     ${dialog?.art === 'neustart' && html`<${Dialog} titel=${nenne(dialog.ids) + ' neu starten?'} schmal zu=${() => setDialog(null)}>
       <p>Während des Neustarts gibt es kein Bild.</p>
       <div class="knoepfe"><button type="button" onClick=${() => setDialog(null)}>Abbrechen</button><button type="button" class="haupt" onClick=${() => neustart(dialog.ids)}>Neu starten</button></div><//>`}
+    ${dialog?.art === 'entfernen' && html`<${Dialog} titel=${dialog.k.name + ' entfernen?'} schmal zu=${() => setDialog(null)}>
+      <p>AshtaCam zeigt die Kamera dann nicht mehr an. Auf der Kamera selbst ändert sich nichts.</p>
+      <div class="knoepfe"><button type="button" onClick=${() => setDialog(null)}>Abbrechen</button><button type="button" class="gefahr" onClick=${() => entfernen(dialog.k)}>Entfernen</button></div><//>`}
     ${dialog?.art === 'neu' && html`<${Neu} ...${p} />`}
     ${dialog?.art === 'bearbeiten' && html`<${Bearbeiten} k=${dialog.k} ...${p} />`}
   </div>`;
@@ -211,7 +220,7 @@ function Gross({ k, kameras, stand, gruende, sagt, schalten, sage, setDialog, ho
     <div class="zeile"><button type="button" onClick=${() => zu('uebersicht')}>Zur Übersicht</button><h1 style=${{ margin: '0 8px' }}>${k.name}</h1><span class="lage dehnen"><span class=${'punkt ' + farbe}></span>${text}</span>
       <button type="button" title="Anzeige um 90° im Uhrzeigersinn drehen" onClick=${drehen}>Drehen</button>${kameras.length > 1 && html`<button type="button" onClick=${() => geh(-1)}>Vorige</button><button type="button" onClick=${() => geh(1)}>Nächste</button>`}</div>
     <div class="gross"><div class="links"><${Bild} sagt=${sagt} key=${k.id} k=${k} video=${stand.video} videoFehler=${stand.videoFehler} halter=${halter} />
-      <div class="zeile"><button type="button" onClick=${einzelbild}>Einzelbild speichern</button>${yi(k) && html`<button type="button" disabled=${k.lage !== 'da'} onClick=${() => setDialog({ art: 'neustart', ids: [k.id] })}>Neu starten</button>`}<button type="button" onClick=${() => setDialog({ art: 'bearbeiten', k })}>Bearbeiten</button></div></div>
+      <div class="zeile"><button type="button" onClick=${einzelbild}>Einzelbild speichern</button>${yi(k) && html`<button type="button" disabled=${k.lage !== 'da'} onClick=${() => setDialog({ art: 'neustart', ids: [k.id] })}>Neu starten</button>`}<button type="button" onClick=${() => setDialog({ art: 'bearbeiten', k })}>Bearbeiten</button><button type="button" class="gefahr" style=${{ marginLeft: 'auto' }} onClick=${() => setDialog({ art: 'entfernen', k })}>Entfernen</button></div></div>
       <aside class="karte">${yi(k) ? html`<h2>Steuern</h2>${fest && html`<p class=${k.fehler ? 'warnung' : ''} role="status">${grauWeil(k)}</p>`}<div class=${fest ? 'aus' : ''}>
         ${REGLER.map(([w, t]) => { const an = k.werte?.[w] === 'yes'; return html`<div class="regler" key=${w}><span>${t}</span><button type="button" class="kippen" role="switch" aria-checked=${an} aria-label=${t} disabled=${fest} onClick=${() => schalten([k.id], w, an ? 'no' : 'yes')}><span></span></button></div>`; })}
         <div class="stufe"><span>Bewegung erkennen</span><${Wahl} name="Empfindlichkeit der Bewegungserkennung" aus=${STUFEN} wert=${k.werte?.stufe} gesperrt=${fest} setzen=${w => schalten([k.id], 'stufe', w)} /></div></div>`
@@ -324,21 +333,19 @@ function Fund({ x, drin, laeuft, vorschlag, dazu }) {
 }
 
 function Bearbeiten({ k, sage, setDialog, holen }) {
-  const [f, setF] = useState({ name: k.name, adresse: k.adresse, benutzer: k.benutzer, passwort: '' }), [fehler, setFehler] = useState(''), [laeuft, setLaeuft] = useState(false), [sicher, setSicher] = useState(false);
+  const [f, setF] = useState({ name: k.name, adresse: k.adresse, benutzer: k.benutzer, passwort: '' }), [fehler, setFehler] = useState(''), [laeuft, setLaeuft] = useState(false);
   async function speichern() {
     setLaeuft(true); setFehler('');
     try { await api('speichern', { ...f, id: k.id, art: k.art, passwort: f.passwort || null }); await holen(); setDialog(null); sage('Gespeichert'); } catch (x) { setFehler(x.message); }
     setLaeuft(false);
   }
-  async function weg() { try { await api('entfernen', { id: k.id }); await holen(); setDialog(null); sage(k.name + ' ist aus der Liste entfernt'); } catch (x) { setFehler(x.message); } }
   return html`<${Dialog} titel=${k.name + ' bearbeiten'} zu=${() => setDialog(null)}>
     <${Feld} text="Name" wert=${f.name} setzen=${w => setF({ ...f, name: w })} />
     ${k.art !== 'usb' && html`<${Feld} text=${yi(k) ? 'Adresse der Kamera' : 'Adresse des Livebilds'} wert=${f.adresse} setzen=${w => setF({ ...f, adresse: w })} />
       <div class="felder"><${Feld} text="Benutzername" wert=${f.benutzer} setzen=${w => setF({ ...f, benutzer: w })} /><${Feld} text="Passwort" type="password" autocomplete="new-password" placeholder=${k.benutzer ? 'unverändert' : ''} wert=${f.passwort} setzen=${w => setF({ ...f, passwort: w })} /></div>
       ${yi(k) && html`<p class="klein">Das ist der Zugang, den AshtaCam benutzt. Das Passwort auf der Kamera selbst änderst du unter „Gemeinsam einrichten“.</p>`}`}
     ${fehler && html`<p class="warnung" role="alert">${fehler}</p>`}
-    ${sicher ? html`<p>Aus AshtaCam entfernen? Auf der Kamera ändert sich nichts.</p><div class="knoepfe"><button type="button" onClick=${() => setSicher(false)}>Nein</button><button type="button" class="gefahr" onClick=${weg}>Ja, entfernen</button></div>`
-      : html`<div class="knoepfe"><button type="button" class="gefahr" style=${{ marginRight: 'auto' }} onClick=${() => setSicher(true)}>Entfernen</button><button type="button" onClick=${() => setDialog(null)}>Abbrechen</button><button type="button" class="haupt" disabled=${laeuft || !f.name.trim()} onClick=${speichern}>${laeuft ? 'Prüfe …' : 'Speichern'}</button></div>`}<//>`;
+    <div class="knoepfe"><button type="button" onClick=${() => setDialog(null)}>Abbrechen</button><button type="button" class="haupt" disabled=${laeuft || !f.name.trim()} onClick=${speichern}>${laeuft ? 'Prüfe …' : 'Speichern'}</button></div><//>`;
 }
 
 render(html`<${App} />`, document.body);
