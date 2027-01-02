@@ -116,6 +116,8 @@ internal sealed class Hauptfenster : Form
         _startbild.Versuchen += (_, _) => JetztVersuchen();
         _takt.Tick += async (_, _) => await StatusAsync();
         Load += async (_, _) => await StartAsync();
+        // Auch nachträglich: AshtaCam zum ersten Mal gestartet, zurück zu AshtaPrint, Tab ist da.
+        Activated += (_, _) => AshtaCamTab();
         FormClosing += (_, a) =>
         {
             if (a.CloseReason == CloseReason.UserClosing && WartetAufAusschalten() && MessageBox.Show(this,
@@ -123,6 +125,12 @@ internal sealed class Hauptfenster : Form
                 Program.Titel, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) { a.Cancel = true; return; }
             Beenden();
         };
+    }
+
+    private void AshtaCamTab()
+    {
+        if (_tabs.TabPages.OfType<AshtaCamSeite>().Any() || AshtaCamSeite.Finden() is null) return;
+        _tabs.TabPages.Insert(2, new AshtaCamSeite(_ende.Token));   // neben „Kameras“
     }
 
     private MenuStrip BaueMenue()

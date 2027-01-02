@@ -71,7 +71,7 @@ internal sealed class Livebildserver : IDisposable
         try
         {
             p.Start();
-            AssignProcessToJobObject(Gruppe, p.SafeHandle);
+            Absichern(p);
             p.BeginOutputReadLine();
             p.BeginErrorReadLine();
             // Beim ersten Mal prüft der Virenscanner die Datei, das kann dauern.
@@ -99,7 +99,9 @@ internal sealed class Livebildserver : IDisposable
         _p.Dispose();
     }
 
-    // Windows beendet alle Prozesse der Gruppe, sobald AshtaPrint weg ist, auch nach einem Absturz.
+    /// <summary>Windows beendet den Prozess, sobald AshtaPrint weg ist, auch nach einem Absturz.</summary>
+    public static void Absichern(Process p) => AssignProcessToJobObject(Gruppe, p.SafeHandle);
+
     private static SafeFileHandle GruppeAnlegen()
     {
         var g = CreateJobObjectW(0, null);
