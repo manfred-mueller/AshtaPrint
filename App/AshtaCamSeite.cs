@@ -9,8 +9,9 @@ using Microsoft.Win32;
 namespace AshtaPrint;
 
 /// <summary>
-/// Tab „AshtaCam“: zeigt das eigenständige Programm AshtaCam, falls es auf diesem PC ist. AshtaPrint startet es ohne Fenster
+/// Reiter „AshtaCam“ im Tab „Kameras“: zeigt das eigenständige Programm AshtaCam, falls es auf diesem PC ist. AshtaPrint startet es ohne Fenster
 /// („--plugin“), es nennt auf der Standardausgabe die Adresse seiner Oberfläche und endet, sobald seine Eingabe geschlossen wird.
+/// Fehlt es noch, bietet der Reiter an, es einzurichten.
 /// </summary>
 internal sealed class AshtaCamSeite : TabPage
 {
@@ -20,13 +21,31 @@ internal sealed class AshtaCamSeite : TabPage
     private Process? _p;
     private WebView2? _web;
     private Form? _fenster;
-    private bool _gestartet;
+    private bool _gestartet, _richtetEin;
+    private readonly Angebot _angebot = new() { Dock = DockStyle.Fill, Visible = false };
+    private string? _paket;
+    private int _lauf;   // ein neuer Start macht den vorigen ungültig
+
+    /// <summary>„Nicht mehr anbieten“ wurde geklickt.</summary>
+    public event Action? Abgelehnt;
+
+    /// <summary>Fester Platz, an den AshtaPrint es legt. Kein Administrator nötig.</summary>
+    private static readonly string Platz = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "AshtaCam");
 
     public AshtaCamSeite(CancellationToken ende) : base("AshtaCam")
     {
         _zu = CancellationTokenSource.CreateLinkedTokenSource(ende);
         Controls.Add(_erneut);
         Controls.Add(_text);
+        Controls.Add(_angebot);
+        _angebot.Einrichten.Click += async (_, _) => { if ((_paket ?? Waehlen()) is { } q) await EinrichtenAsync(q); };
+        _angebot.Andere.Click += async (_, _) => { if (Waehlen() is { } q) await EinrichtenAsync(q); };
+        _angebot.Nein.Click += async (_, _) =>
+        {
+            if (Finden() is null) { Abgelehnt?.Invoke(); return; }
+            _angebot.Visible = false;
+            if (!_gestartet) await BeginnenAsync();
+        };
         _erneut.Click += async (_, _) => await StartenAsync();
         SizeChanged += (_, _) => _erneut.Location = new Point((Width - _erneut.Width) / 2, Math.Max(0, Height - _erneut.Height - 16));
     }
@@ -51,10 +70,86 @@ internal sealed class AshtaCamSeite : TabPage
         {
             _fenster = f;
             f.SizeChanged += (_, _) => Anhalten();
+            // Gerade heruntergeladen und zurück zu AshtaPrint: Das Paket steht dann schon da.
+            f.Activated += async (_, _) => { if (Visible && !_gestartet) await BeginnenAsync(); };
         }
-        if (_gestartet) return;
+        if (!_gestartet) await BeginnenAsync();
+    }
+
+    private async Task BeginnenAsync()
+    {
+        if (_richtetEin) return;
+        if (Finden() is null) { await AngebotZeigenAsync(); return; }
         _gestartet = true;
+        _angebot.Visible = false;
         await StartenAsync();
+    }
+
+    /// <summary>Bietet das Einrichten an, auch wenn es schon eine ältere Fassung gibt.</summary>
+    public async Task AngebotZeigenAsync()
+    {
+        _angebot.Visible = true;
+        _angebot.BringToFront();
+        var paket = await Task.Run(() => AshtaCamPaket.Suchen(Suchorte()));
+        if (IsDisposed || _richtetEin) return;
+        _paket = paket;
+        _angebot.Zeige(_paket, Finden() is not null);
+    }
+
+    private static IEnumerable<string> Suchorte()
+    {
+        var hier = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
+        // „Downloads“ hat in .NET keinen Namen und kann auf einem anderen Laufwerk liegen.
+        var downloads = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders", "{374DE290-123F-4565-9164-39C4925E467B}", null) as string
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+        return [downloads, Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), hier, Path.GetDirectoryName(hier) ?? hier];
+    }
+
+    private string? Waehlen()
+    {
+        using var d = new OpenFileDialog { Title = "AshtaCam auswählen", Filter = "AshtaCam (ZIP-Datei oder AshtaCam.exe)|AshtaCam*.zip;AshtaCam.exe|Alle ZIP-Dateien|*.zip" };
+        return d.ShowDialog(this) == DialogResult.OK ? d.FileName : null;
+    }
+
+    private async Task EinrichtenAsync(string quelle)
+    {
+        if (_richtetEin) return;
+        _richtetEin = true;
+        _lauf++;
+        Aufraeumen();   // eine ältere Fassung darf beim Ersetzen nicht laufen
+        _angebot.Visible = false;
+        Zeige("AshtaCam wird eingerichtet …", knopf: false);
+        try
+        {
+            var pfad = await Task.Run(() => AshtaCamPaket.Einrichten(quelle, Platz, p => FileVersionInfo.GetVersionInfo(p).ProductName == "AshtaCam"));
+            using (var k = Registry.CurrentUser.CreateSubKey(@"Software\AshtaCam")) k.SetValue("Pfad", pfad);
+            await Task.Run(() => Startmenue(pfad));
+            if (IsDisposed) return;
+            _gestartet = true;
+            await StartenAsync();
+        }
+        catch (Exception ex)
+        {
+            if (IsDisposed) return;
+            _gestartet = false;
+            _ = AngebotZeigenAsync();
+            MessageBox.Show(this, "AshtaCam ließ sich nicht einrichten.\n\n" + Klartext.Fuer(ex), Program.Titel, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        finally { _richtetEin = false; }
+    }
+
+    /// <summary>Damit es auch ohne AshtaPrint zu finden ist. Klappt das nicht, geht der Tab trotzdem.</summary>
+    private static void Startmenue(string pfad)
+    {
+        try
+        {
+            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", throwOnError: true)!)!;
+            var l = shell.CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "AshtaCam.lnk"));
+            l.TargetPath = pfad;
+            l.WorkingDirectory = Path.GetDirectoryName(pfad);
+            l.Save();
+        }
+        catch (Exception ex) { Trace.TraceWarning(ex.ToString()); }
     }
 
     /// <summary>Bei minimiertem Fenster laufen keine Livebilder. Ein anderer Tab verdeckt die Webansicht von selbst.</summary>
@@ -85,6 +180,7 @@ internal sealed class AshtaCamSeite : TabPage
     private async Task StartenAsync()
     {
         var ct = _zu.Token;
+        int lauf = ++_lauf;
         Aufraeumen();
         Zeige("AshtaCam startet …", knopf: false);
         try
@@ -94,7 +190,7 @@ internal sealed class AshtaCamSeite : TabPage
             var umgebung = await CoreWebView2Environment.CreateAsync(userDataFolder: Path.Combine(Einstellungen.Ordner, "WebView2"));
             var art = umgebung.CreateCoreWebView2ControllerOptions();
             art.IsInPrivateModeEnabled = true;   // hinterlässt keinen Verlauf mit der Adresse samt Kennwort
-            if (IsDisposed || ct.IsCancellationRequested) return;
+            if (IsDisposed || ct.IsCancellationRequested || lauf != _lauf) return;
             var ansicht = _web = new WebView2 { Dock = DockStyle.Fill };
             Controls.Add(ansicht);
             ansicht.SendToBack();   // der Text verdeckt die Webansicht, bis sie etwas zeigt
@@ -108,7 +204,7 @@ internal sealed class AshtaCamSeite : TabPage
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception ex)
         {
-            if (IsDisposed || ct.IsCancellationRequested) return;
+            if (IsDisposed || ct.IsCancellationRequested || lauf != _lauf) return;
             Aufraeumen();
             Zeige("AshtaCam ließ sich nicht starten.\n\n" + Klartext.Fuer(ex));
         }
@@ -168,7 +264,47 @@ internal sealed class AshtaCamSeite : TabPage
         _text.Text = text;
         _text.Visible = true;
         _erneut.Visible = knopf;
+        if (_angebot.Visible) { _angebot.BringToFront(); return; }   // aus dem Menü geöffnet, während AshtaCam startet
         _text.BringToFront();
         _erneut.BringToFront();
+    }
+
+    /// <summary>Der Inhalt des Tabs, solange AshtaCam fehlt.</summary>
+    private sealed class Angebot : Panel
+    {
+        private readonly Label _stand = new() { AutoSize = true, MaximumSize = new Size(560, 0), Margin = new Padding(3, 10, 3, 10), UseMnemonic = false };
+        private readonly TableLayoutPanel _t = new() { AutoSize = true, ColumnCount = 1 };
+        public Button Einrichten { get; } = new() { Text = "AshtaCam einrichten", AutoSize = true };
+        public Button Andere { get; } = new() { Text = "Andere Datei wählen …", AutoSize = true };
+        public Button Nein { get; } = new() { Text = "Nicht mehr anbieten", AutoSize = true };
+
+        public Angebot()
+        {
+            _t.Controls.Add(new Label { Text = "Kameras auch steuern", AutoSize = true, Font = new Font("Segoe UI", 15, FontStyle.Bold) });
+            _t.Controls.Add(new Label { Text = "AshtaCam findet Netzwerkkameras und USB-Webcams selbst. Kameras mit yi-hack kannst du damit schalten und gemeinsam einrichten.", AutoSize = true, MaximumSize = new Size(560, 0), Margin = new Padding(3, 6, 3, 0) });
+            _t.Controls.Add(_stand);
+            var k = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty };
+            k.Controls.AddRange([Einrichten, Andere, Nein]);
+            _t.Controls.Add(k);
+            Controls.Add(_t);
+            Zeige(null, false);
+        }
+
+        public void Zeige(string? paket, bool schonDa)
+        {
+            _stand.Text = paket is null
+                ? "Lade das AshtaCam-Paket herunter und komm hierher zurück. Liegt es unter „Downloads“, findet AshtaPrint es selbst. Auspacken musst du es nicht."
+                : "Gefunden: " + paket + (schonDa ? "\nDamit ersetzt AshtaPrint die jetzige Fassung. Deine Kameraliste bleibt erhalten." : "");
+            Einrichten.Text = paket is null ? "Datei wählen …" : schonDa ? "AshtaCam erneuern" : "AshtaCam einrichten";
+            Andere.Visible = paket is not null;
+            Nein.Text = schonDa ? "Abbrechen" : "Nicht mehr anbieten";
+            PerformLayout();
+        }
+
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            base.OnLayout(e);
+            _t.Location = new Point(Math.Max(0, (Width - _t.Width) / 2), Math.Max(0, (Height - _t.Height) / 2));
+        }
     }
 }
