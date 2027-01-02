@@ -11,6 +11,9 @@ internal static class Program
     private static void Main(string[] args)
     {
         if (args is [AshtaCamInstallieren, ..]) { AshtaCamAusSetup(still: args.Contains("--still")); return; }
+        // Für die Deinstallation: Code 0 heißt zu, 1 heißt noch offen.
+        if (args is ["--offen", var o]) { Environment.ExitCode = Schliessen.Offen(o) ? 1 : 0; return; }
+        if (args is ["--schliessen", var z]) { Environment.ExitCode = Schliessen.Alle(z) ? 0 : 1; return; }
         var datei = Einzelstart.Datei(args);
         using var platz = Einzelstart.Belegen();
         // Antwortet das laufende Fenster nicht, startet AshtaPrint eben noch einmal.

@@ -18,6 +18,7 @@
 - **Kameras steuern mit AshtaCam.** AshtaCam gehört jetzt zu AshtaPrint. Es findet Netzwerkkameras und USB-Webcams selbst, schaltet Kameras mit yi-hack und richtet mehrere gemeinsam ein. Bilder lassen sich dort drehen, zuschneiden und stellenweise schwärzen. Du öffnest es im Tab „Kameras“ oder als eigenes Programm. Das Setup installiert es auf Wunsch mit, später geht das mit einem Klick im Reiter „AshtaCam“.
 
 ### Änderungen
+- **Offene Programme.** Das Setup erkennt und schließt auch ein geöffnetes AshtaCam, bevor es dieses erneuert. Beim Deinstallieren werden AshtaPrint und AshtaCam vorher geschlossen.
 - **AshtaPrint läuft je Windows-Benutzer nur noch einmal.** Ein zweiter Start holt das offene Fenster nach vorn.
 
 ## [0.11.0] - 2026-12-30

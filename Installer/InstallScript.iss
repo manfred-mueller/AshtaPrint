@@ -93,8 +93,14 @@ de.AshtaCamHaken=AshtaCam mitinstallieren (Kameras steuern)
 en.AshtaCamHaken=Also install AshtaCam (control cameras, German only)
 de.AshtaCamLaeuft=AshtaCam wird installiert …
 en.AshtaCamLaeuft=Installing AshtaCam …
-de.AshtaCamWeg=Auch AshtaCam entfernen?%n%nEs ist ein eigenes Programm und läuft auch ohne {#MyAppName}. Deine Kameraliste bleibt in jedem Fall erhalten.
-en.AshtaCamWeg=Remove AshtaCam as well?%n%nIt is a separate program and also works without {#MyAppName}. Your camera list is kept either way.
+de.NochOffen=%1 ist noch geöffnet und wird zum Deinstallieren geschlossen. Ein laufender Druck geht davon unabhängig weiter.
+en.NochOffen=%1 is still open and will be closed to uninstall it. A running print is not affected.
+de.BleibtOffen=%1 ließ sich nicht schließen. Bitte beende es und deinstalliere dann noch einmal.
+en.BleibtOffen=%1 could not be closed. Please exit it and uninstall again.
+de.CamBleibtOffen=AshtaCam ließ sich nicht schließen und bleibt deshalb installiert.
+en.CamBleibtOffen=AshtaCam could not be closed and therefore stays installed.
+de.AshtaCamWeg=Auch AshtaCam entfernen?%n%nEs ist ein eigenes Programm und läuft auch ohne {#MyAppName}. Ist es geöffnet, wird es dabei geschlossen. Deine Kameraliste bleibt in jedem Fall erhalten.
+en.AshtaCamWeg=Remove AshtaCam as well?%n%nIt is a separate program and also works without {#MyAppName}. If it is open, it will be closed. Your camera list is kept either way.
 
 [Files]
 Source: "{#MyAppExeSource}"; DestDir: "{app}"; Flags: ignoreversion{#Signatur}
@@ -214,6 +220,34 @@ begin
   end;
 end;
 
+{ Windows zeigt und schließt von selbst nur Programme, deren Dateien das Setup ersetzt. AshtaCam liegt beim Benutzer und
+  kommt erst danach an seinen Platz. HKEY_USERS enthält die angemeldeten Benutzer, auch wenn das Setup als jemand anderes läuft. }
+procedure RegisterExtraCloseApplicationsResources;
+var
+  Benutzer: TArrayOfString;
+  Pfad: String;
+  Da, Neu: Int64;
+  i: Integer;
+begin
+  if not WizardIsTaskSelected('ashtacam') or not RegGetSubkeyNames(HKU, '', Benutzer) then exit;
+  for i := 0 to GetArrayLength(Benutzer) - 1 do
+    if RegQueryStringValue(HKU, Benutzer[i] + '\Software\AshtaCam', 'Pfad', Pfad) and FileExists(Pfad) then begin
+      { Eine gleiche oder neuere Fassung bleibt liegen und darf offen bleiben. }
+      if GetPackedVersion(Pfad, Da) and StrToVersion('{#MyAppFileVersion}', Neu) and (ComparePackedVersion(Da, Neu) >= 0) then continue;
+      Log('AshtaCam wird ersetzt: ' + Pfad);
+      RegisterExtraCloseApplicationsResource(False, Pfad);
+      RegisterExtraCloseApplicationsResource(False, ExtractFilePath(Pfad) + 'go2rtc\go2rtc.exe');
+    end;
+end;
+
+{ Die Deinstallation kennt das Schließen offener Programme nicht, das übernimmt AshtaPrint selbst. }
+function Programm(Was, Ordner: String): Boolean;
+var
+  Code: Integer;
+begin
+  Result := not Exec(ExpandConstant('{app}\{#MyAppExeName}'), Was + ' "' + Ordner + '"', '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code = 0);
+end;
+
 { Nur die Fassung am festen Platz. Hat jemand AshtaCam selbst woanders abgelegt, geht das AshtaPrint nichts an. }
 procedure AshtaCamEntfernen;
 var
@@ -224,6 +258,10 @@ begin
   Ordner := ExpandConstant('{localappdata}\Programs\AshtaCam');
   if not FileExists(Ordner + '\AshtaCam.exe') then exit;
   if MsgBox(CustomMessage('AshtaCamWeg'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) <> IDYES then exit;
+  if not Programm('--schliessen', Ordner) then begin
+    MsgBox(CustomMessage('CamBleibtOffen'), mbInformation, MB_OK);
+    exit;
+  end;
   DelTree(Ordner, True, True, True);
   DeleteFile(ExpandConstant('{userprograms}\AshtaCam.lnk'));
   if RegQueryStringValue(HKCU, 'Software\AshtaCam', 'Pfad', Pfad) and (CompareText(Pfad, Ordner + '\AshtaCam.exe') = 0) then
@@ -233,6 +271,13 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
+  if (CurUninstallStep = usAppMutexCheck) and not Programm('--offen', ExpandConstant('{app}')) then begin
+    if not UninstallSilent and (MsgBox(FmtMessage(CustomMessage('NochOffen'), ['{#MyAppName}']), mbInformation, MB_OKCANCEL) <> IDOK) then Abort;
+    if not Programm('--schliessen', ExpandConstant('{app}')) then begin
+      if not UninstallSilent then MsgBox(FmtMessage(CustomMessage('BleibtOffen'), ['{#MyAppName}']), mbError, MB_OK);
+      Abort;
+    end;
+  end;
   if CurUninstallStep <> usUninstall then exit;
   Zuruecknehmen('.gcode');
   Zuruecknehmen('.gco');
