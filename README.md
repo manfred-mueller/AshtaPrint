@@ -111,6 +111,8 @@ Die Kamera muss H.264 oder JPG senden. Sendet sie H.265, zeigt **In VLC öffnen*
 
 AshtaCam findet Netzwerkkameras und USB-Webcams selbst. Kameras mit yi-hack kannst du damit schalten und gemeinsam einrichten. Du findest es in AshtaPrint unter **Kameras > AshtaCam** und als eigenes Programm im Startmenü. Beide benutzen dieselbe Kameraliste.
 
+**Bild zuschneiden:** Klicke auf das Bild der Kamera und dann auf **Zuschneiden**. Mit **Ausblenden** schwärzt du einzelne Stellen. Hast du dieselbe Kamera im Livebild schon zugeschnitten oder gedreht, übernimmt AshtaCam das einmal. Danach stellst du beide getrennt ein.
+
 Hast du es beim Setup nicht mitinstalliert, klicke dort auf **AshtaCam installieren**. Mit jeder neuen Version von AshtaPrint erneuert das Setup auch AshtaCam, deine Kameraliste bleibt. AshtaCam gehört immer nur zu deinem Windows-Konto.
 
 ### Sicherheit

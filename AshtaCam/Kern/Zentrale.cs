@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using AshtaPrint.Kern;
 
 namespace AshtaCam.Kern;
 
@@ -11,6 +12,8 @@ public sealed class Zentrale(Ablage ablage, ISchutz schutz, string go2rtc, Actio
     /// <summary>So lange gilt eine geschaltete Stellung, bevor wieder die Kamera gefragt wird. Sie schreibt ihre Werte verzögert.</summary>
     public TimeSpan Nachlauf { get; init; } = TimeSpan.FromSeconds(8);
     public TimeSpan NeustartMindestens { get; init; } = TimeSpan.FromSeconds(15);
+    /// <summary>Für Kameras, deren Bild in AshtaPrint schon zugeschnitten ist.</summary>
+    public AusAshtaPrint? AshtaPrint { get; init; }
     private static readonly TimeSpan NeustartHoechstens = TimeSpan.FromMinutes(4);
 
     private sealed class Zustand
@@ -66,6 +69,7 @@ public sealed class Zentrale(Ablage ablage, ISchutz schutz, string go2rtc, Actio
     {
         Interlocked.Exchange(ref _gefragt, Environment.TickCount64);
         _schleife ??= Task.Run(SchleifeAsync);
+        BilderUebernehmen();
         var liste = ablage.Liste();
         await ServerAsync(liste);
         return new
@@ -88,7 +92,7 @@ public sealed class Zentrale(Ablage ablage, ISchutz schutz, string go2rtc, Actio
         var s = z.Status;
         return new
         {
-            id = k.Id, name = k.Name, art = k.Art.ToString(), adresse = k.Adresse, drehung = k.Drehung & 3, benutzer = k.Benutzer, zugangNeu = k.BenutzerNeu.Length > 0,
+            id = k.Id, name = k.Name, art = k.Art.ToString(), adresse = k.Adresse, drehung = k.Drehung & 3, zuschnitt = k.Zuschnitt, verdeckt = k.Verdeckt, benutzer = k.Benutzer, zugangNeu = k.BenutzerNeu.Length > 0,
             lage = z.NeustartSeit is not null ? "neustart" : z.Erreichbar switch { true => "da", false => "weg", null => k.Art == Art.usb ? "da" : "offen" },
             fehler = z.Fehler, yiGrund = k.Art == Art.netz ? z.YiGrund : "",
             werte = k.Art == Art.yi && z.Werte is not null ? Schalter.Keys.ToDictionary(w => w, Wert) : null,
@@ -395,7 +399,25 @@ public sealed class Zentrale(Ablage ablage, ISchutz schutz, string go2rtc, Actio
     public void Drehen(string id)
     {
         Finden(id);
-        ablage.Ersetzen(id, k => k with { Drehung = (k.Drehung + 1) & 3 });
+        ablage.Ersetzen(id, k => k.Weitergedreht() with { BildEingestellt = true });
+    }
+
+    /// <summary>Legt fest, was vom gedrehten Bild zu sehen ist. Auf der Kamera ändert sich nichts.</summary>
+    public void Zuschneiden(string id, Bereich? zuschnitt, IReadOnlyList<Bereich> verdeckt)
+    {
+        Finden(id);
+        if (verdeckt.Count > 50) throw new Meldung("Mehr als 50 ausgeblendete Stellen gehen nicht.");
+        ablage.Ersetzen(id, k => k with { Zuschnitt = AusAshtaPrint.Gueltig(zuschnitt), Verdeckt = [.. verdeckt.Select(AusAshtaPrint.Gueltig).OfType<Bereich>()], BildEingestellt = true });
+    }
+
+    /// <summary>Einmal je Kamera. Danach gilt, was in AshtaCam eingestellt ist.</summary>
+    private void BilderUebernehmen()
+    {
+        if (AshtaPrint is null) return;
+        var liste = ablage.Liste();
+        foreach (var k in liste.Where(k => !k.BildEingestellt))
+            if (AshtaPrint.Uebernehmen(k, liste) is { } neu)
+                ablage.Ersetzen(k.Id, x => x.BildEingestellt ? x : x with { Drehung = neu.Drehung, Zuschnitt = neu.Zuschnitt, Verdeckt = neu.Verdeckt, BildEingestellt = true });
     }
 
     public void Entfernen(string id)

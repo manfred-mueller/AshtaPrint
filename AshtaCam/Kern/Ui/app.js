@@ -35,9 +35,9 @@ const Wahl = ({ name, aus, wert, setzen, gesperrt }) => html`<div class="wahl" r
 })}</div>`;
 
 /** Livebild. Läuft nur, solange es wirklich zu sehen ist. */
-function Bild({ k, video, klein, videoFehler, halter, sagt }) {
+function Bild({ k, video, klein, videoFehler, halter, sagt, entwurf, gezogen }) {
   const kasten = useRef(), film = useRef(), leinwand = useRef();
-  const [text, setText] = useState('Verbinde …'), [sichtbar, setSichtbar] = useState(false);
+  const [text, setText] = useState('Verbinde …'), [sichtbar, setSichtbar] = useState(false), [masse, setMasse] = useState([16, 9]);
   useEffect(() => {
     let da = false;
     const neu = () => setSichtbar(da && !document.hidden);   // auch bei minimiertem Fenster oder anderem Tab anhalten
@@ -58,12 +58,38 @@ function Bild({ k, video, klein, videoFehler, halter, sagt }) {
   const grund = k.lage === 'neustart' ? 'Startet neu …' : k.lage === 'weg' ? (k.fehler && k.fehler !== 'nicht erreichbar' && k.fehler !== 'keine Antwort' ? k.fehler : 'Nicht erreichbar') : aus ? 'Kamera ist aus'
     : k.art !== 'usb' && videoFehler ? videoFehler : text;
   useEffect(() => sagt(k.id, grund), [grund]);
-  const hoch = k.drehung % 2 ? ' hochkant' : '', stil = { display: zeigen && !text ? '' : 'none', rotate: k.drehung * 90 + 'deg' };
-  return html`<span class=${'bild' + hoch} ref=${kasten}>
-    <video ref=${film} muted playsinline style=${stil}></video>
-    <canvas ref=${leinwand} hidden style=${stil}></canvas>
+  // Das Seitenverhältnis steht erst mit dem ersten Bild fest und kann sich ändern, wenn die Kamera umgestellt wird.
+  const messen = () => { const q = quelle(film.current, leinwand.current); if (q.b && q.t) setMasse(m => m[0] === q.b && m[1] === q.t ? m : [q.b, q.t]); };
+  useEffect(() => { if (!text) messen(); }, [text]);
+  // Beim Einstellen ist das ganze Bild zu sehen, sonst nur der Zuschnitt: „ganz“ ragt dann über „rahmen“ hinaus.
+  const quer = k.drehung % 2, z = entwurf || !k.zuschnitt ? GANZ : k.zuschnitt, verdeckt = (entwurf ?? k).verdeckt;
+  const form = (quer ? masse[1] / masse[0] : masse[0] / masse[1]) * z.breite / z.hoehe, da = zeigen && !text;
+  const stil = { rotate: k.drehung * 90 + 'deg' };
+  return html`<span class=${'bild' + (form < 1 ? ' hochkant' : '')} ref=${kasten}>
+    <span class="rahmen" style=${{ '--form': form, visibility: da ? '' : 'hidden' }}><span class=${'ganz' + (quer ? ' quer' : '')} style=${{ left: -z.x / z.breite * 100 + '%', top: -z.y / z.hoehe * 100 + '%', width: 100 / z.breite + '%', height: 100 / z.hoehe + '%' }}>
+      <video ref=${film} muted playsinline style=${stil} onResize=${messen}></video>
+      <canvas ref=${leinwand} hidden style=${stil}></canvas>
+      ${verdeckt.map(v => html`<span class="schwarz" style=${lageVon(v)}></span>`)}
+      ${entwurf && da && html`<${Ziehen} zuschnitt=${entwurf.zuschnitt} gezogen=${gezogen} />`}
+    </span></span>
     ${grund && html`<span class="text">${grund}</span>`}
   </span>`;
+}
+
+const GANZ = { x: 0, y: 0, breite: 1, hoehe: 1 };
+const lageVon = b => ({ left: b.x * 100 + '%', top: b.y * 100 + '%', width: b.breite * 100 + '%', height: b.hoehe * 100 + '%' });
+/** Was gerade läuft, Video oder einzelne JPG-Bilder, und wie groß es ungedreht ist. */
+const quelle = (film, leinwand) => leinwand.hidden ? { q: film, b: film.videoWidth, t: film.videoHeight } : { q: leinwand, b: leinwand.width, t: leinwand.height };
+
+/** Liegt beim Einstellen über dem Bild: Rechteck aufziehen. */
+function Ziehen({ zuschnitt, gezogen }) {
+  const [von, setVon] = useState(null), [bis, setBis] = useState(null);
+  const punkt = e => { const r = e.currentTarget.getBoundingClientRect(), g = x => Math.min(1, Math.max(0, x)); return [g((e.clientX - r.left) / r.width), g((e.clientY - r.top) / r.height)]; };
+  const feld = (a, b) => ({ x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), breite: Math.abs(a[0] - b[0]), hoehe: Math.abs(a[1] - b[1]) });
+  return html`<span class="ziehen" onPointerDown=${e => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); setVon(punkt(e)); setBis(punkt(e)); }}
+    onPointerMove=${e => von && setBis(punkt(e))} onPointerCancel=${() => setVon(null)}
+    onPointerUp=${e => { if (!von) return; const f = feld(von, punkt(e)); setVon(null); if (f.breite >= 0.01 && f.hoehe >= 0.01) gezogen(f); }}>
+    ${zuschnitt && html`<span class="bleibt" style=${lageVon(zuschnitt)}></span>`}${von && html`<span class="strich" style=${lageVon(feld(von, bis))}></span>`}</span>`;
 }
 
 function App() {
@@ -197,16 +223,22 @@ const grauWeil = k => k.lage === 'neustart' ? 'Die Kamera startet neu.'
 
 function Gross({ k, kameras, stand, gruende, sagt, schalten, sage, setDialog, holen, zeige, zu }) {
   const halter = useRef(null), [text, farbe] = lage(k, gruende[k.id]), fest = k.lage !== 'da' || !k.werte, i = kameras.findIndex(x => x.id === k.id);
+  const [entwurf, setEntwurf] = useState(null), [was, setWas] = useState('Zuschneiden');   // entwurf: Bereiche, solange sie eingestellt werden
   const geh = d => zeige(kameras[(i + d + kameras.length) % kameras.length].id);
   async function einzelbild() {
-    const h = halter.current, q = h && (h.leinwand.hidden ? h.film : h.leinwand), b = q?.videoWidth || q?.width, t = q?.videoHeight || q?.height;
+    const h = halter.current, { q, b, t } = h ? quelle(h.film, h.leinwand) : {};
     if (!q || !b || !t || (q === h.film && q.readyState < 2)) return sage('Gerade kein Bild von ' + k.name, true);
-    const c = document.createElement('canvas');
-    [c.width, c.height] = k.drehung % 2 ? [t, b] : [b, t];
+    const c = document.createElement('canvas'), [gb, gt] = k.drehung % 2 ? [t, b] : [b, t];
+    // Nach außen gerundet, damit von Ausgeblendetem kein Rand stehen bleibt.
+    const punkte = v => { const x = Math.floor(v.x * gb + 1e-6), y = Math.floor(v.y * gt + 1e-6); return [x, y, Math.ceil((v.x + v.breite) * gb - 1e-6) - x, Math.ceil((v.y + v.hoehe) * gt - 1e-6) - y]; };
+    const [x, y, breite, hoehe] = punkte(k.zuschnitt ?? GANZ);
+    [c.width, c.height] = [breite, hoehe];
     const stift = c.getContext('2d');
-    stift.translate(c.width / 2, c.height / 2);
+    stift.translate(gb / 2 - x, gt / 2 - y);
     stift.rotate(k.drehung * Math.PI / 2);
     stift.drawImage(q, -b / 2, -t / 2, b, t);
+    stift.setTransform(1, 0, 0, 1, -x, -y);
+    for (const v of k.verdeckt) stift.fillRect(...punkte(v));
     try {
       const daten = await new Promise(f => c.toBlob(f, 'image/jpeg', 0.95));
       const r = await fetch('api/einzelbild?name=' + encodeURIComponent(k.name), { method: 'POST', body: daten }), j = await r.json();
@@ -214,13 +246,21 @@ function Gross({ k, kameras, stand, gruende, sagt, schalten, sage, setDialog, ho
     } catch { sage('Das Bild ließ sich nicht speichern.', true); }
   }
   async function drehen() { try { await api('drehen', { id: k.id }); await holen(); } catch (x) { sage(x.message, true); } }
+  async function fertig() {
+    try { await api('zuschneiden', { id: k.id, ...entwurf }); await holen(); setEntwurf(null); sage('Gespeichert'); } catch (x) { sage(x.message, true); }
+  }
+  const gezogen = f => setEntwurf(e => was === 'Zuschneiden' ? { ...e, zuschnitt: f } : { ...e, verdeckt: [...e.verdeckt, f] });
   const s = k.status, fakten = [['Adresse', k.adresse]];
   if (yi(k)) fakten.push(['yi-hack', s?.version || 'unbekannt'], ['WLAN-Signal', s?.wlan ? s.wlan + ' %' : 'unbekannt'], ['SD-Karte frei', !s ? 'unbekannt' : s.sd === 'N/A' || !s.sd ? 'keine Karte' : s.sd.replace('%', ' %')], ['Läuft seit', s ? dauer(s.laeuft) : 'unbekannt']);
   return html`
     <div class="zeile"><button type="button" onClick=${() => zu('uebersicht')}>Zur Übersicht</button><h1 style=${{ margin: '0 8px' }}>${k.name}</h1><span class="lage dehnen"><span class=${'punkt ' + farbe}></span>${text}</span>
-      <button type="button" title="Anzeige um 90° im Uhrzeigersinn drehen" onClick=${drehen}>Drehen</button>${kameras.length > 1 && html`<button type="button" onClick=${() => geh(-1)}>Vorige</button><button type="button" onClick=${() => geh(1)}>Nächste</button>`}</div>
-    <div class="gross"><div class="links"><${Bild} sagt=${sagt} key=${k.id} k=${k} video=${stand.video} videoFehler=${stand.videoFehler} halter=${halter} />
-      <div class="zeile"><button type="button" onClick=${einzelbild}>Einzelbild speichern</button>${yi(k) && html`<button type="button" disabled=${k.lage !== 'da'} onClick=${() => setDialog({ art: 'neustart', ids: [k.id] })}>Neu starten</button>`}<button type="button" onClick=${() => setDialog({ art: 'bearbeiten', k })}>Bearbeiten</button><button type="button" class="gefahr" style=${{ marginLeft: 'auto' }} onClick=${() => setDialog({ art: 'entfernen', k })}>Entfernen</button></div></div>
+      ${!entwurf && html`<button type="button" title="Nur einen Teil des Bildes zeigen oder Stellen schwärzen" onClick=${() => setEntwurf({ zuschnitt: k.zuschnitt, verdeckt: k.verdeckt })}>Zuschneiden</button><button type="button" title="Anzeige um 90° im Uhrzeigersinn drehen" onClick=${drehen}>Drehen</button>${kameras.length > 1 && html`<button type="button" onClick=${() => geh(-1)}>Vorige</button><button type="button" onClick=${() => geh(1)}>Nächste</button>`}`}</div>
+    <div class="gross"><div class="links"><${Bild} sagt=${sagt} key=${k.id} k=${k} video=${stand.video} videoFehler=${stand.videoFehler} halter=${halter} entwurf=${entwurf} gezogen=${gezogen} />
+      ${entwurf ? html`<p>${was === 'Zuschneiden' ? 'Zieh mit der Maus ein Rechteck auf. Nur dieser Teil bleibt zu sehen.' : 'Zieh mit der Maus ein Rechteck auf. Diese Stelle wird schwarz.'} Die Aufnahmen der Kamera ändern sich nicht.</p>
+      <div class="zeile"><${Wahl} name="Was das Rechteck macht" aus=${['Zuschneiden', 'Ausblenden']} wert=${was} setzen=${setWas} />
+        ${was === 'Zuschneiden' ? html`<button type="button" disabled=${!entwurf.zuschnitt} onClick=${() => setEntwurf({ ...entwurf, zuschnitt: null })}>Ganzes Bild</button>` : html`<button type="button" disabled=${!entwurf.verdeckt.length} onClick=${() => setEntwurf({ ...entwurf, verdeckt: entwurf.verdeckt.slice(0, -1) })}>Letzte weg</button>`}
+        <span class="dehnen"></span><button type="button" onClick=${() => setEntwurf(null)}>Abbrechen</button><button type="button" class="haupt" onClick=${fertig}>Speichern</button></div>`
+      : html`<div class="zeile"><button type="button" onClick=${einzelbild}>Einzelbild speichern</button>${yi(k) && html`<button type="button" disabled=${k.lage !== 'da'} onClick=${() => setDialog({ art: 'neustart', ids: [k.id] })}>Neu starten</button>`}<button type="button" onClick=${() => setDialog({ art: 'bearbeiten', k })}>Bearbeiten</button><button type="button" class="gefahr" style=${{ marginLeft: 'auto' }} onClick=${() => setDialog({ art: 'entfernen', k })}>Entfernen</button></div>`}</div>
       <aside class="karte">${yi(k) ? html`<h2>Steuern</h2>${fest && html`<p class=${k.fehler ? 'warnung' : ''} role="status">${grauWeil(k)}</p>`}<div class=${fest ? 'aus' : ''}>
         ${REGLER.map(([w, t]) => { const an = k.werte?.[w] === 'yes'; return html`<div class="regler" key=${w}><span>${t}</span><button type="button" class="kippen" role="switch" aria-checked=${an} aria-label=${t} disabled=${fest} onClick=${() => schalten([k.id], w, an ? 'no' : 'yes')}><span></span></button></div>`; })}
         <div class="stufe"><span>Bewegung erkennen</span><${Wahl} name="Empfindlichkeit der Bewegungserkennung" aus=${STUFEN} wert=${k.werte?.stufe} gesperrt=${fest} setzen=${w => schalten([k.id], 'stufe', w)} /></div></div>`

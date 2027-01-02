@@ -45,7 +45,8 @@ internal static class Program
     public static string Bilder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), Titel);
 
     public static Zentrale NeueZentrale() =>
-        new(new Ablage(Path.Combine(Ordner, "kameras.json")), new Schutz(), Path.Combine(AppContext.BaseDirectory, "go2rtc", "go2rtc.exe"), Gruppe.Aufnehmen);
+        new(new Ablage(Path.Combine(Ordner, "kameras.json")), new Schutz(), Path.Combine(AppContext.BaseDirectory, "go2rtc", "go2rtc.exe"), Gruppe.Aufnehmen)
+        { AshtaPrint = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AshtaPrint", "einstellungen.json")) };
 
     /// <summary>Daran erkennt AshtaPrint, dass AshtaCam da ist und wo.</summary>
     private static void PfadMerken()

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using AshtaCam.Kern;
+using AshtaPrint.Kern;
 using Xunit;
 
 namespace AshtaCam.Tests;
@@ -61,6 +62,40 @@ public class KernTests
         Assert.Equal(new Fund(Art.netz, "E1 Pro", "192.168.1.5", "http://192.168.1.5:8000/onvif/device_service", true), Suche.Lesen(x, "192.168.1.5"));
         Assert.Null(Suche.Lesen(x, "192.168.1.6"));
         Assert.Null(Suche.Lesen("kaputt", "192.168.1.6"));
+    }
+
+    [Fact]
+    public async Task Bereiche_kommen_einmal_aus_AshtaPrint()
+    {
+        var d = Directory.CreateTempSubdirectory();
+        try
+        {
+            var datei = Path.Combine(d.FullName, "einstellungen.json");
+            File.WriteAllText(datei, """
+                {"Adresse":"http://octopi.local","WeitereKameras":[
+                 {"Name":"Oben","Livebild":"rtsp://192.168.178.61/ch0_0.h264","Drehung":2,"Zuschnitt":{"X":0.1,"Y":0,"Breite":0.5,"Hoehe":1},"Verdeckt":[{"X":0,"Y":0,"Breite":0.2,"Hoehe":0.1}]},
+                 {"Name":"Nur Einzelbild","Adresse":"http://192.168.178.62/bild.jpg","Zuschnitt":{"X":0,"Y":0,"Breite":0.5,"Hoehe":0.25}},
+                 {"Name":"Kanal 1","Livebild":"rtsp://192.168.178.63/1","Drehung":1},{"Name":"Kanal 2","Livebild":"rtsp://192.168.178.63/2","Drehung":3},
+                 {"Name":"Unverändert","Livebild":"rtsp://192.168.178.64/x"}]}
+                """);
+            var ablage = new Ablage(Path.Combine(d.FullName, "kameras.json"));
+            ablage.Aendern(_ => [new() { Id = "a", Adresse = "192.168.178.61" }, new() { Id = "b", Adresse = "192.168.178.62:80", Drehung = 1 },
+                new() { Id = "c", Art = Art.netz, Adresse = "rtsp://192.168.178.63/2" }, new() { Id = "d", Art = Art.netz, Adresse = "rtsp://192.168.178.63/9" }, new() { Id = "e", Adresse = "192.168.178.64" }]);
+            await using var z = new Zentrale(ablage, new Offen(), "gibt-es-nicht") { AshtaPrint = new(datei) };
+            await z.ZustandAsync();
+            Kamera K(string id) => ablage.Liste().Single(k => k.Id == id);
+            Assert.Equal((2, new Bereich(0.1, 0, 0.5, 1)), (K("a").Drehung, K("a").Zuschnitt));
+            Assert.Equal(new Bereich(0, 0, 0.2, 0.1), Assert.Single(K("a").Verdeckt));
+            Assert.Equal((1, new Bereich(0.75, 0, 0.25, 0.5)), (K("b").Drehung, K("b").Zuschnitt));   // eigene Drehung bleibt, der Ausschnitt dreht mit
+            Assert.Equal((3, 0), (K("c").Drehung, K("d").Drehung));
+            Assert.False(K("e").BildEingestellt);
+
+            z.Zuschneiden("a", null, [new(0.5, 0.5, 2, 2)]);   // ab jetzt gilt die Einstellung hier
+            await z.ZustandAsync();
+            Assert.Null(K("a").Zuschnitt);
+            Assert.Equal(new Bereich(0.5, 0.5, 0.5, 0.5), Assert.Single(K("a").Verdeckt));
+        }
+        finally { d.Delete(true); }
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using AshtaPrint.Kern;
 
 namespace AshtaCam.Kern;
 
@@ -18,11 +19,20 @@ public sealed record Kamera
     public int RtspPort { get; init; } = 554;
     /// <summary>Vierteldrehungen im Uhrzeigersinn, nur für Anzeige und Einzelbild. Zählt wie in AshtaPrint.</summary>
     public int Drehung { get; init; }
+    /// <summary>Was vom gedrehten Bild zu sehen ist. Null ist das ganze Bild.</summary>
+    public Bereich? Zuschnitt { get; init; }
+    /// <summary>Schwarze Stellen im gedrehten Bild.</summary>
+    public IReadOnlyList<Bereich> Verdeckt { get; init; } = [];
+    /// <summary>Drehung und Bereiche stehen fest: hier eingestellt oder schon aus AshtaPrint übernommen.</summary>
+    public bool BildEingestellt { get; init; }
     public string Benutzer { get; init; } = "";
     public string PasswortGeschuetzt { get; init; } = "";
     /// <summary>Zugang, der schon auf der Kamera steht, aber erst nach ihrem Neustart gilt.</summary>
     public string BenutzerNeu { get; init; } = "";
     public string PasswortNeuGeschuetzt { get; init; } = "";
+
+    /// <summary>Dreht das Bild weiter. Zuschnitt und verdeckte Bereiche bleiben an derselben Stelle im Motiv.</summary>
+    public Kamera Weitergedreht() => this with { Drehung = (Drehung + 1) & 3, Zuschnitt = Zuschnitt?.Gedreht(), Verdeckt = [.. Verdeckt.Select(b => b.Gedreht())] };
 }
 
 /// <summary>Verschlüsselt Passwörter für die Ablage. Unter Windows per DPAPI, siehe App/Schutz.cs.</summary>

@@ -31,8 +31,9 @@ main{flex:1;display:flex;flex-direction:column;gap:18px;padding:22px 24px 24px}
 .kacheln{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--spalte)),1fr))}
 .kachel{display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 0 0 1px #cfdde0}.kachel.gewaehlt{box-shadow:0 0 0 3px var(--orange)}
 .bild{display:flex;align-items:center;justify-content:center;position:relative;width:100%;aspect-ratio:16/9;padding:0;border:0;border-radius:0;background:#16262c;color:#d5e4e7;overflow:hidden;text-align:center}
-.bild video,.bild canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.bild{container-type:size}.bild.hochkant video,.bild.hochkant canvas{inset:auto;left:50%;top:50%;width:100cqh;height:100cqw;translate:-50% -50%}
+.bild{container-type:size}.rahmen{position:absolute;left:50%;top:50%;translate:-50% -50%;overflow:hidden;width:min(100cqw,100cqh*var(--form));aspect-ratio:var(--form)}
+.ganz{position:absolute;container-type:size}.ganz video,.ganz canvas{position:absolute;left:50%;top:50%;translate:-50% -50%;width:100cqw;height:100cqh;object-fit:fill}.ganz.quer video,.ganz.quer canvas{width:100cqh;height:100cqw}
+.schwarz,.ziehen,.bleibt,.strich{position:absolute}.schwarz{background:#000}.ziehen{inset:0;overflow:hidden;cursor:crosshair;touch-action:none}.bleibt{outline:3px solid var(--orange);outline-offset:-3px;box-shadow:0 0 0 9999px #000a}.strich{border:2px dashed #fff}
 .gross .bild.hochkant{aspect-ratio:auto;height:max(380px,100vh - 230px)}
 .bild .text{padding:8px 14px;white-space:pre-line;font-weight:700}.bild .text.ueber{position:absolute;left:0;right:0;bottom:0;background:#0a2b34cc}
 .kachel .bild:focus-visible{outline-offset:-3px}

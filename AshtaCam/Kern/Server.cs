@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
+using AshtaPrint.Kern;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -65,7 +66,7 @@ public sealed class Server : IAsyncDisposable
         await d.CopyToAsync(c.Response.Body, c.RequestAborted);
     }
 
-    private sealed record Anfrage(string[]? Ids, string? Id, string? Was, string? Wert, Einrichtung? Werte, bool Neustart, string? Art, string? Name, string? Adresse, string? Benutzer, string? Passwort);
+    private sealed record Anfrage(string[]? Ids, string? Id, string? Was, string? Wert, Einrichtung? Werte, bool Neustart, string? Art, string? Name, string? Adresse, string? Benutzer, string? Passwort, Bereich? Zuschnitt, Bereich[]? Verdeckt);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private static async Task ApiAsync(HttpContext c, string was, Zentrale z, string bilder)
@@ -90,6 +91,7 @@ public sealed class Server : IAsyncDisposable
                         antwort = await z.SpeichernAsync(a.Id, art, a.Name ?? "", a.Adresse ?? "", a.Benutzer ?? "", a.Passwort, c.RequestAborted);
                         break;
                     case "drehen": z.Drehen(a.Id ?? ""); antwort = true; break;
+                    case "zuschneiden": z.Zuschneiden(a.Id ?? "", a.Zuschnitt, a.Verdeckt ?? []); antwort = true; break;
                     case "entfernen": z.Entfernen(a.Id ?? ""); antwort = true; break;
                     default: c.Response.StatusCode = 404; return;
                 }

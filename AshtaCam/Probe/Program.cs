@@ -3,7 +3,7 @@
 // Passwörter liegen dabei lesbar in der Datei.
 using AshtaCam.Kern;
 
-await using var z = new Zentrale(new Ablage(Path.Combine(args[0], "kameras.json")), new Offen(), args[1]) { Takt = TimeSpan.FromSeconds(4) };
+await using var z = new Zentrale(new Ablage(Path.Combine(args[0], "kameras.json")), new Offen(), args[1]) { Takt = TimeSpan.FromSeconds(4), AshtaPrint = new(Path.Combine(args[0], "einstellungen.json")) };
 await using var s = await Server.StartenAsync(z, Path.Combine(args[0], "Bilder"));
 Console.WriteLine(s.Seite);
 await Console.In.ReadLineAsync();
