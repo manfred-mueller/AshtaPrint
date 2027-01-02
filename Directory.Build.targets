@@ -1,0 +1,20 @@
+<Project>
+  <!-- Buildnummer: Zahl der Commits, steigt also mit jedem Stand von selbst. Sie steht nur in der Dateiversion (0.12.0.60)
+       und unter „Über AshtaPrint“, für beide Programme gleich. Release, Setup-Name und WinGet nehmen die reine Version. Ohne Git ist sie 0. -->
+  <Target Name="Buildnummer" Condition="'$(OutputType)' == 'WinExe'" BeforeTargets="GetAssemblyVersion">
+    <Exec Command="git rev-list --count HEAD" WorkingDirectory="$(MSBuildProjectDirectory)" ConsoleToMSBuild="true" StandardOutputImportance="low" StandardErrorImportance="low" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="Buildnummer" />
+    </Exec>
+    <PropertyGroup>
+      <Buildnummer Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(Buildnummer)', '^[0-9]+$'))">0</Buildnummer>
+      <FileVersion>$(Version).$(Buildnummer)</FileVersion>
+    </PropertyGroup>
+  </Target>
+
+  <Target Name="Go2rtcHolen" Condition="'$(OutputType)' == 'WinExe'" BeforeTargets="AssignTargetPaths">
+    <DownloadFile Condition="!Exists('$(Go2rtcOrdner)go2rtc_windows_amd64.exe')" Retries="3" DestinationFolder="$(Go2rtcOrdner)"
+                  SourceUrl="https://github.com/AlexxIT/go2rtc/releases/download/v$(Go2rtcVersion)/go2rtc_win64.zip" />
+    <Unzip Condition="!Exists('$(Go2rtcOrdner)go2rtc_windows_amd64.exe')" SourceFiles="$(Go2rtcOrdner)go2rtc_win64.zip" DestinationFolder="$(Go2rtcOrdner)" />
+    <VerifyFileHash File="$(Go2rtcOrdner)go2rtc_windows_amd64.exe" Hash="$(Go2rtcSha256)" Algorithm="SHA256" />
+  </Target>
+</Project>

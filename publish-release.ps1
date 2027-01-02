@@ -17,7 +17,8 @@
       - GitHub CLI, angemeldet  winget install --id GitHub.cli, dann gh auth login
       - signtool aus dem Windows SDK und das Certum-Zertifikat (sonst -NoSign)
 
-    Die Version steht nur an einer Stelle: <Version> in App\App.csproj.
+    Die Version steht nur an einer Stelle: <Version> in Directory.Build.props.
+    Sie gilt fuer AshtaPrint und AshtaCam.
     Das Setup-Skript uebernimmt sie, CHANGELOG.md braucht einen Abschnitt dazu.
     Die Buildnummer zaehlt von selbst die Commits. Sie steht unter "Ueber AshtaPrint"
     und in der Dateiversion, aber nicht im Tag, im Namen des Setups oder bei WinGet.
@@ -126,36 +127,12 @@ if (-not $DryRun) {
     Invoke-Tool { gh auth status } "GitHub CLI ist nicht angemeldet. Bitte 'gh auth login' ausfuehren"
 }
 
-# --- AshtaCam suchen --------------------------------------------------------
-# AshtaCam hat noch kein eigenes Repository. Welches Paket ins Setup kommt, steht in
-# Installer\AshtaCam.txt. Einmal gefunden, liegt eine Kopie unter Pakete (nicht im Repository).
-$camInfo = Get-Content 'Installer\AshtaCam.txt' -Raw -Encoding utf8
-$camName = [regex]::Match($camInfo, '(?m)^Datei:\s*(\S+)').Groups[1].Value
-$camHash = [regex]::Match($camInfo, '(?m)^SHA256:\s*([0-9a-fA-F]{64})').Groups[1].Value
-if (-not $camName -or -not $camHash) { throw 'Installer\AshtaCam.txt ist unvollstaendig.' }
-
-$camZip = Join-Path $PSScriptRoot "Pakete\$camName"
-$camOrte = @(
-    $camZip
-    (Join-Path $env:USERPROFILE "Downloads\$camName")
-)
-$camOrte += Get-PSDrive -PSProvider FileSystem | ForEach-Object { "$($_.Root)3D-Print\$camName" }
-$camFund = $camOrte | Where-Object { (Test-Path $_) -and (Get-FileHash $_ -Algorithm SHA256).Hash -eq $camHash } | Select-Object -First 1
-if (-not $camFund) {
-    throw "Das Paket $camName fehlt oder ist eine andere Fassung. Gesucht wurde hier:`n  " + ($camOrte -join "`n  ")
-}
-if ($camFund -ne $camZip) {
-    New-Item -ItemType Directory -Force 'Pakete' | Out-Null
-    Copy-Item $camFund $camZip -Force
-}
-Write-Host "AshtaCam: $camName" -ForegroundColor Cyan
-
 # --- 1. Version ermitteln ---------------------------------------------------
-$project = Get-Content 'App\App.csproj' -Raw -Encoding utf8
+$project = Get-Content 'Directory.Build.props' -Raw -Encoding utf8
 $version = [regex]::Match($project, '<Version>(\d+\.\d+\.\d+)</Version>').Groups[1].Value
 
 if ([string]::IsNullOrWhiteSpace($version)) {
-    throw 'Version konnte nicht aus App\App.csproj gelesen werden.'
+    throw 'Version konnte nicht aus Directory.Build.props gelesen werden.'
 }
 
 $tag   = "v$version"
@@ -220,7 +197,7 @@ if (-not $DryRun) {
     $ErrorActionPreference = $prevEap
 
     if ($isDraft -eq 'false') {
-        throw "Release $tag ist bereits oeffentlich. Bitte die Version in App\App.csproj erhoehen."
+        throw "Release $tag ist bereits oeffentlich. Bitte die Version in Directory.Build.props erhoehen."
     }
 }
 
@@ -229,6 +206,7 @@ if (Test-Path 'ausgabe') { Remove-Item 'ausgabe' -Recurse -Force }
 
 Write-Host "`nTeste..." -ForegroundColor Cyan
 Invoke-Tool { dotnet test Tests -c Release } 'Die Tests sind fehlgeschlagen'
+Invoke-Tool { dotnet test AshtaCam\Tests -c Release } 'Die Tests von AshtaCam sind fehlgeschlagen'
 
 Write-Host "`nBaue das Programm..." -ForegroundColor Cyan
 Invoke-Tool { dotnet publish App -c Release -o ausgabe\publish } 'dotnet publish ist fehlgeschlagen'
@@ -240,15 +218,10 @@ if (-not $exeVersion.StartsWith("$version.")) {
 $build = $exeVersion.Split('.')[-1]
 Write-Host "Build:   $build" -ForegroundColor Cyan
 
-# AshtaCam dazulegen. go2rtc haben beide Programme, im Setup genuegt es einmal.
-Expand-Archive -Path $camZip -DestinationPath 'ausgabe\AshtaCam-Paket'
-$camVon = (Get-ChildItem 'ausgabe\AshtaCam-Paket' -Recurse -Filter 'AshtaCam.exe' | Select-Object -First 1).DirectoryName
-if (-not $camVon) { throw "In $camName steckt kein AshtaCam." }
-if ((Get-FileHash "$camVon\go2rtc\go2rtc.exe").Hash -ne (Get-FileHash 'ausgabe\publish\go2rtc\go2rtc.exe').Hash) {
-    throw 'AshtaCam und AshtaPrint bringen verschiedene Fassungen von go2rtc mit. Sie muessen gleich sein.'
-}
-New-Item -ItemType Directory -Force 'ausgabe\publish\AshtaCam' | Out-Null
-Copy-Item "$camVon\AshtaCam.exe", "$camVon\LICENSE.txt" 'ausgabe\publish\AshtaCam'
+Write-Host "`nBaue AshtaCam..." -ForegroundColor Cyan
+Invoke-Tool { dotnet publish AshtaCam\App -c Release -o ausgabe\publish\AshtaCam } 'dotnet publish fuer AshtaCam ist fehlgeschlagen'
+$camVersion = "$((Get-Item 'ausgabe\publish\AshtaCam\AshtaCam.exe').VersionInfo.FileVersion)"
+if ($camVersion -ne $exeVersion) { throw "AshtaCam meldet Version '$camVersion', AshtaPrint '$exeVersion'. Sie muessen gleich sein." }
 
 Write-Host "`nBaue das Setup..." -ForegroundColor Cyan
 $isccArgs = @("/DMyAppVersion=$version")

@@ -59,9 +59,6 @@ nunit-*.xml
 # Ausgabe von publish-release.ps1
 ausgabe/
 
-# AshtaCam-Paket fuer das Setup, siehe Installer/AshtaCam.txt
-Pakete/
-
 # Zugangsschluessel gehoeren nie ins Repository
 *api-key*
 *API-Key*

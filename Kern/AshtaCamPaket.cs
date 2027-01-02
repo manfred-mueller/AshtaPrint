@@ -1,8 +1,6 @@
-using System.IO.Compression;
-
 namespace AshtaPrint.Kern;
 
-/// <summary>Legt AshtaCam an seinen festen Platz, aus dem Setup von AshtaPrint oder aus einem eigenen Paket (ZIP oder entpackt).</summary>
+/// <summary>Legt AshtaCam an seinen festen Platz, ins Konto des Benutzers.</summary>
 public static class AshtaCamPaket
 {
     public const string Programm = "AshtaCam.exe";
@@ -26,8 +24,8 @@ public static class AshtaCamPaket
     }
 
     /// <summary>Ersetzt eine ältere Fassung am selben Platz erst, wenn die neue vollständig da und geprüft ist.</summary>
-    /// <param name="quelle">ZIP-Datei oder AshtaCam.exe aus dem entpackten Ordner.</param>
-    /// <param name="echt">Prüft das ausgepackte Programm, bevor es an seinen Platz kommt.</param>
+    /// <param name="quelle">Das mitgelieferte AshtaCam.exe.</param>
+    /// <param name="echt">Prüft das kopierte Programm, bevor es an seinen Platz kommt.</param>
     /// <returns>Der Pfad zum eingerichteten Programm.</returns>
     public static string Einrichten(string quelle, string ziel, Func<string, bool> echt)
     {
@@ -37,10 +35,9 @@ public static class AshtaCamPaket
         Loeschen(alt);
         try
         {
-            if (Path.GetExtension(quelle).Equals(".zip", StringComparison.OrdinalIgnoreCase)) Auspacken(quelle, neu);
-            else Kopieren(quelle, neu);
+            Kopieren(quelle, neu);
             if (!Vollstaendig(Path.Combine(neu, Programm)) || !echt(Path.Combine(neu, Programm)))
-                throw new InvalidOperationException("Das ist kein vollständiges AshtaCam-Paket.");
+                throw new InvalidOperationException("Das mitgelieferte AshtaCam ist unvollständig. Vielleicht hat der Virenscanner etwas entfernt. Installiere AshtaPrint neu.");
             if (Directory.Exists(ziel)) Verschieben(ziel, alt);
             try { Verschieben(neu, ziel); }
             catch when (Directory.Exists(alt) && !Directory.Exists(ziel)) { Directory.Move(alt, ziel); throw; }
@@ -55,27 +52,10 @@ public static class AshtaCamPaket
 
     private static bool Vollstaendig(string programm) => File.Exists(programm) && File.Exists(Path.Combine(Path.GetDirectoryName(programm)!, Baustein));
 
-    private static void Auspacken(string zip, string ziel)
-    {
-        using var z = ZipFile.OpenRead(zip);
-        var exe = z.Entries.FirstOrDefault(e => e.Name.Equals(Programm, StringComparison.OrdinalIgnoreCase))
-            ?? throw new InvalidOperationException("In dieser ZIP-Datei steckt kein AshtaCam.");
-        var davor = exe.FullName[..^exe.Name.Length];
-        foreach (var e in z.Entries.Where(e => e.Name.Length > 0 && e.FullName.StartsWith(davor, StringComparison.Ordinal)))
-        {
-            var datei = Path.GetFullPath(Path.Combine(ziel, e.FullName[davor.Length..]));
-            // Ein präpariertes Paket darf nirgendwo anders hinschreiben.
-            if (!datei.StartsWith(Path.GetFullPath(ziel) + Path.DirectorySeparatorChar, StringComparison.Ordinal)) throw new InvalidDataException();
-            Directory.CreateDirectory(Path.GetDirectoryName(datei)!);
-            e.ExtractToFile(datei);
-        }
-    }
-
-    // Nur was zu AshtaCam gehört: Die Datei kann lose zwischen anderen Downloads liegen.
     private static void Kopieren(string programm, string ziel)
     {
         var von = Path.GetDirectoryName(Path.GetFullPath(programm))!;
-        var baustein = BausteinVon(programm) ?? throw new InvalidOperationException("Das ist kein vollständiges AshtaCam-Paket.");
+        var baustein = BausteinVon(programm) ?? throw new InvalidOperationException("Das mitgelieferte AshtaCam ist unvollständig. Vielleicht hat der Virenscanner etwas entfernt. Installiere AshtaPrint neu.");
         Directory.CreateDirectory(Path.Combine(ziel, "go2rtc"));
         foreach (var (q, z) in new[] { (Path.Combine(von, Programm), Programm), (Path.Combine(von, "LICENSE.txt"), "LICENSE.txt"),
             (Path.Combine(baustein, "go2rtc.exe"), Baustein), (Path.Combine(baustein, "LICENSE.txt"), Path.Combine("go2rtc", "LICENSE.txt")) })

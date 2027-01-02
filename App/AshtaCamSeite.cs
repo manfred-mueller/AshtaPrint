@@ -9,7 +9,7 @@ using Microsoft.Win32;
 namespace AshtaPrint;
 
 /// <summary>
-/// Reiter „AshtaCam“ im Tab „Kameras“: zeigt das eigenständige Programm AshtaCam, falls es auf diesem PC ist. AshtaPrint startet es ohne Fenster
+/// Reiter „AshtaCam“ im Tab „Kameras“: zeigt das Programm AshtaCam, falls es auf diesem PC ist. AshtaPrint startet es ohne Fenster
 /// („--plugin“), es nennt auf der Standardausgabe die Adresse seiner Oberfläche und endet, sobald seine Eingabe geschlossen wird.
 /// Fehlt es noch, installiert der Reiter auf Klick das mitgelieferte.
 /// </summary>
@@ -39,7 +39,6 @@ internal sealed class AshtaCamSeite : TabPage
         Controls.Add(_text);
         Controls.Add(_angebot);
         _angebot.Einrichten.Click += async (_, _) => { if (_paket is { } q) await EinrichtenAsync(q); };
-        _angebot.Andere.Click += async (_, _) => { if (Waehlen() is { } q) await EinrichtenAsync(q); };
         _angebot.Nein.Click += async (_, _) =>
         {
             if (Finden() is null) { Abgelehnt?.Invoke(); return; }
@@ -106,7 +105,7 @@ internal sealed class AshtaCamSeite : TabPage
         catch (IOException) { return null; }
     }
 
-    private static string Lesbar(Version? v) => v?.ToString(3) ?? "unbekannter Version";
+    private static string Lesbar(Version? v) => v is null ? "unbekannter Version" : v.ToString(3) + (v.Revision > 0 ? $" (Build {v.Revision})" : "");
 
     /// <summary>Aus dem Setup von AshtaPrint: AshtaCam installieren, wenn es fehlt, oder erneuern, wenn das mitgelieferte neuer ist.</summary>
     public static void AusSetup()
@@ -121,12 +120,6 @@ internal sealed class AshtaCamSeite : TabPage
         var pfad = AshtaCamPaket.Einrichten(quelle, Platz, p => FileVersionInfo.GetVersionInfo(p).ProductName == "AshtaCam");
         using (var k = Registry.CurrentUser.CreateSubKey(@"Software\AshtaCam")) k.SetValue("Pfad", pfad);
         Startmenue(pfad);
-    }
-
-    private string? Waehlen()
-    {
-        using var d = new OpenFileDialog { Title = "AshtaCam auswählen", Filter = "AshtaCam (ZIP-Datei oder AshtaCam.exe)|AshtaCam*.zip;AshtaCam.exe|Alle ZIP-Dateien|*.zip" };
-        return d.ShowDialog(this) == DialogResult.OK ? d.FileName : null;
     }
 
     private async Task EinrichtenAsync(string quelle)
@@ -291,7 +284,6 @@ internal sealed class AshtaCamSeite : TabPage
         private readonly Label _stand = new() { AutoSize = true, MaximumSize = new Size(560, 0), Margin = new Padding(3, 10, 3, 10), UseMnemonic = false };
         private readonly TableLayoutPanel _t = new() { AutoSize = true, ColumnCount = 1 };
         public Button Einrichten { get; } = new() { Text = "AshtaCam installieren", AutoSize = true };
-        public Button Andere { get; } = new() { Text = "Andere Datei wählen …", AutoSize = true };
         public Button Nein { get; } = new() { Text = "Nicht mehr anbieten", AutoSize = true };
 
         public Angebot()
@@ -300,7 +292,7 @@ internal sealed class AshtaCamSeite : TabPage
             _t.Controls.Add(new Label { Text = "AshtaCam findet Netzwerkkameras und USB-Webcams selbst. Kameras mit yi-hack kannst du damit schalten und gemeinsam einrichten.", AutoSize = true, MaximumSize = new Size(560, 0), Margin = new Padding(3, 6, 3, 0) });
             _t.Controls.Add(_stand);
             var k = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty };
-            k.Controls.AddRange([Einrichten, Andere, Nein]);
+            k.Controls.AddRange([Einrichten, Nein]);
             _t.Controls.Add(k);
             Controls.Add(_t);
             Zeige(null, false, null);
@@ -314,7 +306,7 @@ internal sealed class AshtaCamSeite : TabPage
                 (not null, false) => $"AshtaCam {Lesbar(neu)} liegt AshtaPrint bei. Ein Klick genügt, Internet und Administratorrechte sind dafür nicht nötig.",
                 (not null, true) => $"Auf diesem PC ist AshtaCam {Lesbar(jetzt)}, AshtaPrint bringt {Lesbar(neu)} mit. Deine Kameraliste bleibt beim Erneuern erhalten.",
                 (null, true) => $"AshtaCam {Lesbar(jetzt)} ist schon installiert. Eine neuere Fassung liegt AshtaPrint nicht bei.",
-                _ => "Dieser Fassung von AshtaPrint liegt AshtaCam nicht bei. Hast du ein AshtaCam-Paket, kannst du es hier auswählen.",
+                _ => "AshtaCam fehlt in diesem Ordner von AshtaPrint. Installiere AshtaPrint mit dem Setup neu, dann ist es dabei.",
             };
             Einrichten.Visible = neu is not null;
             Einrichten.Text = schonDa ? "AshtaCam erneuern" : "AshtaCam installieren";

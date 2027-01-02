@@ -2,4 +2,9 @@
   <Project Path="App/App.csproj" />
   <Project Path="Kern/Kern.csproj" />
   <Project Path="Tests/Tests.csproj" />
+  <Folder Name="/AshtaCam/">
+    <Project Path="AshtaCam/App/App.csproj" />
+    <Project Path="AshtaCam/Kern/Kern.csproj" />
+    <Project Path="AshtaCam/Tests/Tests.csproj" />
+  </Folder>
 </Solution>

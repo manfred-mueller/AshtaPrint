@@ -1,0 +1,10 @@
+<Project>
+  <!-- Gilt für AshtaPrint und AshtaCam: eine Version, ein Hersteller, dasselbe go2rtc. -->
+  <PropertyGroup>
+    <Version>0.12.0</Version>
+    <Company>Manfred Mueller</Company>
+    <Go2rtcVersion>1.11.0</Go2rtcVersion>
+    <Go2rtcSha256>f2a9ab0f10f6e2fc998e320fda15d01edf5b3c66a5f834371e683c1d9bc899ba</Go2rtcSha256>
+    <Go2rtcOrdner>$(MSBuildProjectDirectory)/obj/go2rtc-$(Go2rtcVersion)/</Go2rtcOrdner>
+  </PropertyGroup>
+</Project>

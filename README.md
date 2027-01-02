@@ -109,9 +109,9 @@ Die Kamera muss H.264 oder JPG senden. Sendet sie H.265, zeigt **In VLC öffnen*
 
 ### Kameras steuern mit AshtaCam
 
-AshtaCam findet Netzwerkkameras und USB-Webcams selbst. Kameras mit yi-hack kannst du damit schalten und gemeinsam einrichten. Es ist ein eigenes Programm im Startmenü und erscheint zugleich in AshtaPrint unter **Kameras > AshtaCam**.
+AshtaCam findet Netzwerkkameras und USB-Webcams selbst. Kameras mit yi-hack kannst du damit schalten und gemeinsam einrichten. Du findest es in AshtaPrint unter **Kameras > AshtaCam** und als eigenes Programm im Startmenü. Beide benutzen dieselbe Kameraliste.
 
-Hast du es beim Setup nicht mitinstalliert, klicke dort auf **AshtaCam installieren**. Eine gleiche oder neuere Fassung auf dem PC lässt das Setup von AshtaPrint unverändert. AshtaCam gehört immer nur zu deinem Windows-Konto.
+Hast du es beim Setup nicht mitinstalliert, klicke dort auf **AshtaCam installieren**. Mit jeder neuen Version von AshtaPrint erneuert das Setup auch AshtaCam, deine Kameraliste bleibt. AshtaCam gehört immer nur zu deinem Windows-Konto.
 
 ### Sicherheit
 
@@ -152,18 +152,20 @@ Während des Drucks zeigt das Display außerdem Fortschritt und Restzeit aus Ash
 - `App`: Fenster (WinForms, WebView2)
 - `App/go2rtc`: Seite und Einstellungen für das Livebild. Das Programm [go2rtc](https://github.com/AlexxIT/go2rtc) (MIT-Lizenz, © 2022 Alexey Khit) holt der erste Bau von GitHub und prüft es anhand der Prüfsumme.
 - `Cura`: Erweiterung für Cura (Python). Der Bau packt sie zu `AshtaPrint.curapackage`. Sie steht wie Cura unter der [LGPL 3](Cura/files/plugins/AshtaPrint/LICENSE), alles andere unter der GPL 2.
-- `Installer/AshtaCam.txt`: Name und Prüfsumme des AshtaCam-Pakets, das ins Setup kommt. Das ZIP selbst ist nicht im Repository. Das Bauskript sucht es unter `Pakete`, in deinen Downloads und im Ordner `3D-Print` jedes Laufwerks und merkt sich eine Kopie unter `Pakete`.
-- `Tests`: `dotnet test Tests`
+- `AshtaCam`: das Programm zum Steuern von Kameras, ebenfalls mit `Kern`, `App` und `Tests`. Seine Oberfläche ist eine Webseite (`AshtaCam/Kern/Ui`). `AshtaCam/Probe` startet sie ohne Windows, zum Ausprobieren im Browser.
+  `AshtaCam.exe --plugin` öffnet kein Fenster, schreibt eine Zeile JSON mit der Adresse der Oberfläche (`seite`) auf die Standardausgabe und endet, sobald die Standardeingabe geschlossen wird. So zeigt AshtaPrint es im Tab „Kameras“.
+- `Directory.Build.props`: Version und go2rtc-Fassung für beide Programme
+- `Tests`: `dotnet test Tests` und `dotnet test AshtaCam/Tests`
 
 „Ashta“ ist Sanskrit für „acht“. Das Logo ist ein Kalmar: acht Arme für den Namen, und zwei Fangarme für die KI, die genau einen Vorschlag reicht.
 
-Bauen: `dotnet publish App -c Release -o ausgabe`
+Bauen: `dotnet publish App -c Release -o ausgabe` und `dotnet publish AshtaCam/App -c Release -o ausgabe/AshtaCam`
 
 Programm und Setup nur lokal bauen: `.\publish-local.ps1`, ohne Signatur mit `-NoSign`
 
 Beide Skripte holen zuerst selbst den neuesten Stand von GitHub und zeigen Version und Stand an. Klappt das Holen nicht, bauen sie nichts. Mit `-NoPull` nehmen sie den vorhandenen Stand.
 
-Release: `.\publish-release.ps1` testet, baut das Setup und legt auf GitHub einen Entwurf an. Mit `-Public` ist das Release sofort öffentlich. Vorher die Version in `App/App.csproj` erhöhen und in `CHANGELOG.md` eintragen.
+Release: `.\publish-release.ps1` testet, baut das Setup und legt auf GitHub einen Entwurf an. Mit `-Public` ist das Release sofort öffentlich. Vorher die Version in `Directory.Build.props` erhöhen und in `CHANGELOG.md` eintragen.
 
 ## Haftung
 

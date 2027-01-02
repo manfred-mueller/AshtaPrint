@@ -15,7 +15,7 @@
 - **Einrichtungshilfe.** Fehlt Cura, die Erweiterung darin oder die Verbindung zu OctoPrint, hilft beim Start ein Fenster weiter. Auf Klick installiert es Cura mit WinGet oder öffnet eine Anleitung für OctoPrint. Es lässt sich abschalten und steht jederzeit unter „Hilfe“.
 - **Hochladen und drucken.** Eine geprüfte Datei vom PC geht mit einem Klick zu OctoPrint. „Hochladen und drucken …“ startet auch den Druck, aber erst nach einer Rückfrage. Hochgeladen wird genau die Datei, die geprüft wurde. Liegt sie schon auf dem Pi, startet „Drucken …“ sie ohne erneutes Hochladen.
 - **Menü am Drucker.** Mit einer passenden Marlin-Firmware gibt es am Display das Menü „AshtaPrint“: alles ausschalten, den Druck als gut oder schlecht ins Tagebuch eintragen und ein Foto machen. Dazu zeigt das Display Fortschritt und Restzeit aus AshtaPrint. Ohne diese Firmware bleibt alles wie bisher.
-- **AshtaCam liegt bei.** Mit dem eigenständigen Programm steuerst du Kameras, auch im Tab „Kameras“. Das Setup installiert es auf Wunsch mit und ersetzt nur eine ältere Fassung. Später geht das mit einem Klick im Reiter „AshtaCam“.
+- **Kameras steuern mit AshtaCam.** AshtaCam gehört jetzt zu AshtaPrint. Es findet Netzwerkkameras und USB-Webcams selbst, schaltet Kameras mit yi-hack und richtet mehrere gemeinsam ein. Du öffnest es im Tab „Kameras“ oder als eigenes Programm. Das Setup installiert es auf Wunsch mit, später geht das mit einem Klick im Reiter „AshtaCam“.
 
 ### Änderungen
 - **AshtaPrint läuft je Windows-Benutzer nur noch einmal.** Ein zweiter Start holt das offene Fenster nach vorn.

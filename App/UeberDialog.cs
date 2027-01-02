@@ -54,7 +54,7 @@ internal sealed class UeberDialog : Form
         }
     }
 
-    /// <summary>„0.12.0 (Build 60)“. Die Buildnummer ist die letzte Stelle der Dateiversion, siehe App.csproj.</summary>
+    /// <summary>„0.12.0 (Build 60)“. Die Buildnummer ist die letzte Stelle der Dateiversion, siehe Directory.Build.targets.</summary>
     private static string Fassung()
     {
         var datei = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyFileVersionAttribute>(typeof(UeberDialog).Assembly)?.Version;

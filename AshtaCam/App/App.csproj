@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <RootNamespace>AshtaCam</RootNamespace>
+    <AssemblyName>AshtaCam</AssemblyName>
+    <ApplicationIcon>AshtaCam.ico</ApplicationIcon>
+    <WebView2LoaderPreference>Static</WebView2LoaderPreference>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <SatelliteResourceLanguages>de</SatelliteResourceLanguages>
+    <DebugType>none</DebugType>
+    <MSBuildWarningsAsMessages>MSB3277</MSBuildWarningsAsMessages>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="AshtaCam.ico" LogicalName="AshtaCam.ico" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.12" />
+    <ProjectReference Include="../Kern/Kern.csproj" />
+  </ItemGroup>
+
+  <!-- go2rtc für die Livebilder: unverändert vom Hersteller, beim ersten Bauen geholt und anhand der Prüfsumme geprüft.
+       Liegt als eigenes Programm neben AshtaCam.exe, nicht darin. -->
+  <ItemGroup>
+    <Content Include="../Kern/go2rtc/LICENSE.txt" Link="go2rtc/LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <Content Include="../../LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <Content Include="$(Go2rtcOrdner)go2rtc_windows_amd64.exe" Link="go2rtc/go2rtc.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+  <!-- Die Beschreibungen für Entwickler aus dem WebView2-Paket braucht niemand neben dem Programm. -->
+  <Target Name="OhneBeschreibungen" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup><ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.xml' or '%(Extension)' == '.pdb'" /></ItemGroup>
+  </Target>
+</Project>

@@ -21,7 +21,6 @@
 #if !FileExists(AddBackslash(SourcePath) + "..\ausgabe\publish\AshtaCam\AshtaCam.exe")
   #error AshtaCam fehlt. Bitte publish-release.ps1 benutzen.
 #endif
-#define AshtaCamVersion RemoveFileExt(GetVersionNumbersString(AddBackslash(SourcePath) + "..\ausgabe\publish\AshtaCam\AshtaCam.exe"))
 ; Die vierte Stelle ist die Buildnummer, sie steht nur in den Dateiversionen.
 #define MyAppFileVersion GetVersionNumbersString(AddBackslash(SourcePath) + MyAppExeSource)
 #if Pos(MyAppVersion + ".", MyAppFileVersion) != 1
@@ -90,8 +89,8 @@ en.Beschreibung=Checks G-code before printing and works with OctoPrint.
 
 de.AshtaCamGruppe=Kameras:
 en.AshtaCamGruppe=Cameras:
-de.AshtaCamHaken=AshtaCam {#AshtaCamVersion} mitinstallieren (Kameras steuern)
-en.AshtaCamHaken=Also install AshtaCam {#AshtaCamVersion} (control cameras, German only)
+de.AshtaCamHaken=AshtaCam mitinstallieren (Kameras steuern)
+en.AshtaCamHaken=Also install AshtaCam (control cameras, German only)
 de.AshtaCamLaeuft=AshtaCam wird installiert …
 en.AshtaCamLaeuft=Installing AshtaCam …
 de.AshtaCamWeg=Auch AshtaCam entfernen?%n%nEs ist ein eigenes Programm und läuft auch ohne {#MyAppName}. Deine Kameraliste bleibt in jedem Fall erhalten.
