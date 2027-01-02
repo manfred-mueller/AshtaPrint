@@ -60,6 +60,9 @@ internal sealed class Hauptfenster : Form
     private bool _fragtGerade;
     private bool _nachDruckAus, _ausschaltDialog;
     private AusschaltenFenster? _ausschaltLauf;
+    private Druckerdisplay? _display;
+    private CancellationTokenSource? _displayEnde;
+    private readonly DisplayMenue _displayMenue;
 
     /// <param name="startDatei">Druckdatei, die gleich nach dem Start geprüft wird, zum Beispiel aus Cura.</param>
     public Hauptfenster(string? startDatei = null)
@@ -86,6 +89,7 @@ internal sealed class Hauptfenster : Form
         tabs.TabPages.Add(_ki);
         _tagebuchSeite = new TagebuchSeite(Kontext, () => _e, Speichern, _tagebuch, _ende.Token);
         tabs.TabPages.Add(_tagebuchSeite);
+        _displayMenue = new DisplayMenue(Kontext, () => _e, _tagebuch, _tagebuchSeite.Sichern, VomDisplayAusschalten, _ende.Token);
         Controls.Add(tabs);
         // Nach den Tabs hinzugefügt, damit das Menü darüber Platz bekommt.
         Controls.Add(MainMenuStrip = BaueMenue());
@@ -144,7 +148,11 @@ internal sealed class Hauptfenster : Form
         m.Items.Add(new ToolStripMenuItem("&Datei", null, cura, standard, new ToolStripSeparator(), beenden));
         var fehler = new ToolStripMenuItem("&Fehler erklären …", null, (_, _) => FehlerErklaeren());
         var einrichtung = new ToolStripMenuItem("&Einrichtungshilfe …", null, (_, _) => EinrichtungZeigen());
-        m.Items.Add(new ToolStripMenuItem("&Hilfe", null, einrichtung, fehler, new ToolStripSeparator(), ueber));
+        var display = new ToolStripMenuItem("&Menü am Drucker …", null, (_, _) => MessageBox.Show(this,
+            (_display?.Stand ?? "AshtaPrint ist noch nicht mit OctoPrint verbunden.") +
+            "\n\nMit einer passenden Firmware gibt es am Drucker das Menü „AshtaPrint“: alles ausschalten, den Druck bewerten und ein Foto ins Tagebuch legen.",
+            Program.Titel, MessageBoxButtons.OK, MessageBoxIcon.Information));
+        m.Items.Add(new ToolStripMenuItem("&Hilfe", null, einrichtung, fehler, display, new ToolStripSeparator(), ueber));
         return m;
     }
 
@@ -390,10 +398,10 @@ internal sealed class Hauptfenster : Form
         Wachhalten.Setze(an);
     }
 
-    private void AusschaltenStarten(bool nachDruck)
+    private void AusschaltenStarten(bool nachDruck, bool vomDisplay = false)
     {
         // Nach einem Druck muss die Temperatur bekannt sein. Von Hand entscheidet der Mensch.
-        bool ohneDrucker = !nachDruck && _letzter is { Duese: null };
+        bool ohneDrucker = !nachDruck && !vomDisplay && _letzter is { Duese: null };
         if (ohneDrucker && MessageBox.Show(this, "OctoPrint ist nicht mit dem Drucker verbunden, die Temperatur der Düse ist deshalb unbekannt. Ist der Drucker sicher kalt?",
             Program.Titel, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         Wachhalten.Setze(true);
@@ -604,10 +612,36 @@ internal sealed class Hauptfenster : Form
             _client = neu;
             _aufPi = null;
             _ausschalten.Enabled = true;
+            DisplayVerbinden(neu);
         }
         catch (ArgumentException ex) { _status.Text = Klartext.Fuer(ex); return; }
         _takt.Start();
         await StatusAsync();
+    }
+
+    private void DisplayVerbinden(OctoPrintClient c)
+    {
+        _displayEnde?.Cancel();
+        var ende = _displayEnde = CancellationTokenSource.CreateLinkedTokenSource(_ende.Token);
+        var display = _display = new Druckerdisplay(c);
+        display.Gewaehlt += b => { if (!IsDisposed && display == _display) _ = _displayMenue.AusfuehrenAsync(b, display); };
+        _ = display.LaufenAsync(ende.Token);
+    }
+
+    /// <summary>„Alles ausschalten“ am Drucker. Die Rückfrage kam schon dort.</summary>
+    /// <returns>Kurze Antwort für das Display.</returns>
+    private async Task<string> VomDisplayAusschalten()
+    {
+        if (_client is not { } c || _ausschaltDialog) return "AshtaPrint ist belegt";
+        if (_ausschaltLauf is { IsDisposed: false, Laeuft: true }) return "Laeuft schon";
+        if (_laedtHoch) return "AshtaPrint ist belegt";
+        if (!(await c.LageAsync(_ende.Token)).Bereit) return "Erst nach dem Druck";
+        if (IsDisposed || c != _client || _laedtHoch || _ausschaltDialog || _ausschaltLauf is { IsDisposed: false, Laeuft: true }) return "AshtaPrint ist belegt";
+        if (_ausschaltLauf is { IsDisposed: false } fertig) fertig.Close();
+        NachDruckAus(false);
+        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        AusschaltenStarten(nachDruck: false, vomDisplay: true);
+        return "Schalte alles aus";
     }
 
     private async Task StatusAsync()
@@ -629,6 +663,8 @@ internal sealed class Hauptfenster : Form
             _status.Text = text;
             _vomPi.Enabled = s.DateiPfad is not null && s.DateiOrt == "local";
             HochladenZeigen();
+            _displayMenue.Status(s);
+            if (_display is { } d) _ = d.RestzeitAsync(s.Prozent, _restzeit.FuersDisplay, s.Zustand == "Printing", _ende.Token);
             DruckendePruefen(s);
         }
         catch (Exception ex)

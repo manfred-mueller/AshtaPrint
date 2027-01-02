@@ -11,6 +11,8 @@ public sealed class Zeitplan
 
     private readonly List<(long Ort, double Zeit)> _schichten = [(0, 0)];
     public double Gesamt { get; private set; }
+    /// <summary>Die Datei sagt dem Drucker selbst, wie weit er ist.</summary>
+    public bool HatM73 { get; private set; }
 
     /// <summary>Null, wenn die Datei keine solchen Angaben enthält.</summary>
     public static async Task<Zeitplan?> LesenAsync(Stream s, CancellationToken ct = default)
@@ -37,6 +39,7 @@ public sealed class Zeitplan
     private void Zeile(ReadOnlySpan<byte> z, long ort)
     {
         if (Wert(z, ";TIME_ELAPSED:"u8) is { } bisher) { if (bisher >= _schichten[^1].Zeit) _schichten.Add((ort, bisher)); }
+        else if (z.StartsWith("M73 "u8)) HatM73 = true;
         else if (Gesamt == 0 && Wert(z, ";TIME:"u8) is { } gesamt) Gesamt = gesamt;
 
         static double? Wert(ReadOnlySpan<byte> z, ReadOnlySpan<byte> marke) => z.StartsWith(marke)
@@ -75,9 +78,16 @@ public sealed class Restzeit
     /// <summary>Läuft im Hintergrund, damit die Statusanzeige nicht auf eine große Datei wartet.</summary>
     public Task<Zeitplan?>? Laden { get; private set; }
 
+    /// <summary>
+    /// Restzeit für das Display am Drucker. Null, wenn die Datei sie selbst schickt oder es keine eigene Schätzung gibt: OctoPrint
+    /// übernimmt, was ans Display geht, und würde AshtaPrint sonst dessen eigene Werte zurückmelden.
+    /// </summary>
+    public TimeSpan? FuersDisplay { get; private set; }
+
     /// <summary>Restzeit, oder null, solange der Zeitplan noch geladen wird. So erscheint nicht erst eine andere Uhrzeit.</summary>
     public TimeSpan? Schaetzen(OctoPrintClient c, DruckStatus s, CancellationToken ct = default)
     {
+        FuersDisplay = null;
         // Nach dem Druck vergessen: Unter demselben Namen kann danach eine andere Datei liegen.
         if (s.Zustand is not ("Printing" or "Pausing" or "Paused" or "Resuming")) { Vergessen(null, null); return s.Rest; }
         if (s is not { DateiOrt: "local", DateiPfad: { } pfad, Gedruckt: { } gedruckt, Position: { } stelle }) return s.Rest;
@@ -92,7 +102,10 @@ public sealed class Restzeit
             _ = Laden.Exception;
             return _versuch < Versuche ? null : s.Rest;
         }
-        return Laden.Result is { } plan ? Rest(plan.Gesamt, plan.Bis(stelle), gedruckt.TotalSeconds) : s.Rest;
+        if (Laden.Result is not { } plan) return s.Rest;
+        var rest = Rest(plan.Gesamt, plan.Bis(stelle), gedruckt.TotalSeconds);
+        if (!plan.HatM73) FuersDisplay = rest;
+        return rest;
     }
 
     private static async Task<Zeitplan?> HolenAsync(OctoPrintClient c, string pfad, CancellationToken ct)

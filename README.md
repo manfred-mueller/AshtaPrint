@@ -7,7 +7,7 @@ Zur Auswahl stehen 134 Drucker von 20 Herstellern und die Materialien PLA, PETG,
 Meldet der Drucker einen Fehler, sagt „Fehler erklären …“ auf Deutsch, was er bedeutet und was du prüfen kannst. Das geht ohne KI.
 Vor langen Drucken rechnet der „Startcheck“ aus, ob das Filament reicht und wann der Druck fertig ist, und führt dich durch eine kurze Liste zum Abhaken. Im Tab „Tagebuch“ hältst du Einstellungen, Foto, Ergebnis und Notiz je Druck fest. Das Tagebuch liegt nur auf deinem PC, unter `%LocalAppData%\AshtaPrint\Tagebuch`.
 Aus Cura kommt die Druckdatei [mit einem Klick zur Prüfung](#mit-cura-verbinden) und von dort weiter zu OctoPrint.
-Die KI liest nur mit und löst am Drucker nichts aus. Auch AshtaPrint selbst tut das nur an zwei Stellen, die du selbst anklickst: [„Hochladen und drucken …“](#hochladen-und-drucken) und [„Alles ausschalten …“](#alles-ausschalten). Im Tab „OctoPrint“ siehst du die normale OctoPrint-Oberfläche. Dort bedienst du den Drucker wie gewohnt selbst, auch mit „Drucken“ und „Abbruch“. Microsoft Defender SmartScreen ist in diesem Tab ausgeschaltet, Links nach außen öffnen sich in deinem normalen Browser.
+Die KI liest nur mit und löst am Drucker nichts aus. Auch AshtaPrint selbst tut das nur an zwei Stellen, die du selbst auslöst: [„Hochladen und drucken …“](#hochladen-und-drucken) und [„Alles ausschalten …“](#alles-ausschalten). Im Tab „OctoPrint“ siehst du die normale OctoPrint-Oberfläche. Dort bedienst du den Drucker wie gewohnt selbst, auch mit „Drucken“ und „Abbruch“. Microsoft Defender SmartScreen ist in diesem Tab ausgeschaltet, Links nach außen öffnen sich in deinem normalen Browser.
 
 Im Tab „KI-Assistent“ beurteilt Google Gemini auf Wunsch das Foto eines Testdrucks und schlägt genau eine Änderung vor.
 Dafür brauchst du einen [eigenen Schlüssel aus Google AI Studio](#eigenen-gemini-schlüssel-einrichten). Wählst du den passenden Druck aus der Liste vom Pi, kennt die KI auch deine Einstellungen. Gesendet wird erst auf Klick und nur, was die Vorschau zeigt.
@@ -126,6 +126,18 @@ Der Knopf **Alles ausschalten …** im Tab „Drucken“ schaltet der Reihe nach
 Der Haken gilt nur für den laufenden Druck. Der PC und AshtaPrint müssen bis zum Ende an bleiben, der PC schläft so lange nicht von selbst ein. Ist der Druck fertig, hast du noch 60 Sekunden, um es anzuhalten. Bricht der Druck ab oder meldet der Drucker einen Fehler, schaltet AshtaPrint nichts aus.
 
 Zum Einschalten benutzt du die Taste an der Steckdose oder die Shelly-Webseite.
+
+## Menü am Drucker
+
+Mit einer angepassten Marlin-Firmware steht am Display des Druckers ein Menü „AshtaPrint“. AshtaPrint muss dafür auf dem PC laufen. Ob deine Firmware das Menü hat, erkennt AshtaPrint selbst. Ohne sie ändert sich nichts.
+
+- **Alles ausschalten** macht dasselbe wie der Knopf im Tab „Drucken“, mit den dort gewählten Steckdosen. Die Rückfrage kommt am Drucker. Solange ein Druck läuft, lehnt AshtaPrint ab.
+- **Druck gut** und **Druck schlecht** tragen das Ergebnis ins Tagebuch ein. Ein zweiter Tastendruck korrigiert den ersten.
+- **Foto machen** legt ein Bild der zuletzt gewählten Kamera ins Tagebuch, auch während des Drucks. Gibt es schon ein Foto, entsteht ein zweiter Eintrag.
+
+Während des Drucks zeigt das Display außerdem Fortschritt und Restzeit aus AshtaPrint, wenn Cura die Datei erzeugt hat. OctoPrint übernimmt diese Werte. Beendest du AshtaPrint mitten im Druck, bleiben sie dort und am Display stehen.
+
+**Rechte in OctoPrint:** Der Benutzer, mit dem AshtaPrint verbunden ist, braucht „Terminal“ und „Steuerung“ (Control), zum Ausschalten auch „System“. Was fehlt, steht unter **Hilfe > Menü am Drucker …**.
 
 ## Aufbau und Bauen
 

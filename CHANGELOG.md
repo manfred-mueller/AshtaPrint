@@ -14,6 +14,7 @@
 - **Buildnummer.** Unter „Über AshtaPrint“ steht hinter der Version eine Buildnummer. So lassen sich Testfassungen derselben Version unterscheiden.
 - **Einrichtungshilfe.** Fehlt Cura, die Erweiterung darin oder die Verbindung zu OctoPrint, hilft beim Start ein Fenster weiter. Auf Klick installiert es Cura mit WinGet oder öffnet eine Anleitung für OctoPrint. Es lässt sich abschalten und steht jederzeit unter „Hilfe“.
 - **Hochladen und drucken.** Eine geprüfte Datei vom PC geht mit einem Klick zu OctoPrint. „Hochladen und drucken …“ startet auch den Druck, aber erst nach einer Rückfrage. Hochgeladen wird genau die Datei, die geprüft wurde. Liegt sie schon auf dem Pi, startet „Drucken …“ sie ohne erneutes Hochladen.
+- **Menü am Drucker.** Mit einer passenden Marlin-Firmware gibt es am Display das Menü „AshtaPrint“: alles ausschalten, den Druck als gut oder schlecht ins Tagebuch eintragen und ein Foto machen. Dazu zeigt das Display Fortschritt und Restzeit aus AshtaPrint. Ohne diese Firmware bleibt alles wie bisher.
 
 ### Änderungen
 - **AshtaPrint läuft je Windows-Benutzer nur noch einmal.** Ein zweiter Start holt das offene Fenster nach vorn.

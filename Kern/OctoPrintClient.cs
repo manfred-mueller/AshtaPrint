@@ -49,9 +49,10 @@ public sealed class DateiVeraendert(string pfad) : Exception($"„{pfad}“ wurd
 public sealed record Anfrage(string Token, string? BestaetigungsSeite);
 
 /// <summary>
-/// Liest Daten aus OctoPrint. Geschrieben wird nur an drei Stellen: die Anfrage nach einem Anwendungsschlüssel,
+/// Liest Daten aus OctoPrint. Geschrieben wird nur hier: die Anfrage nach einem Anwendungsschlüssel,
 /// für „Alles ausschalten“ die Heizungen auf 0 und das Herunterfahren, und beim Hochladen einer Druckdatei, auf
-/// Wunsch mit Druckstart. Alles davon löst nur ein Klick aus. Die KI hat darauf keinen Zugriff.
+/// Wunsch mit Druckstart. Alles davon löst nur ein Klick aus, auch ein Druck auf das Menü am Drucker. Die KI hat darauf keinen
+/// Zugriff. Von selbst schickt AshtaPrint dem Drucker nur harmlose Befehle: M115 (welche Firmware?), M73 und M117 (Anzeige).
 /// </summary>
 public sealed class OctoPrintClient : IDisposable
 {
@@ -59,6 +60,7 @@ public sealed class OctoPrintClient : IDisposable
     private readonly HttpClient _http;
     private readonly HttpClient _kamera;
     private readonly HttpClient _hochladen;
+    private readonly HttpClient _anmeldung;
     private readonly Uri _basis;
     public Uri Basis => _basis;
 
@@ -76,8 +78,10 @@ public sealed class OctoPrintClient : IDisposable
         _hochladen = handler is null ? new HttpClient() : new HttpClient(handler);
         _hochladen.BaseAddress = _basis;
         _hochladen.Timeout = TimeSpan.FromMinutes(15);
+        // Ohne Cookies, damit die Sitzung der Push-Schnittstelle nicht an den übrigen Anfragen hängt.
+        _anmeldung = new HttpClient(handler ?? new HttpClientHandler { UseCookies = false }) { BaseAddress = _basis, Timeout = TimeSpan.FromSeconds(15) };
         if (!string.IsNullOrEmpty(schluessel))
-            _http.DefaultRequestHeaders.Authorization = _hochladen.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", schluessel);
+            _http.DefaultRequestHeaders.Authorization = _anmeldung.DefaultRequestHeaders.Authorization = _hochladen.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", schluessel);
     }
 
     public static Uri BasisAdresse(string adresse)
@@ -189,7 +193,8 @@ public sealed class OctoPrintClient : IDisposable
             Text(j, "state") ?? "Unbekannt",
             Zahl(duese, "actual"), Zahl(duese, "target"), Zahl(bett, "actual"), Zahl(bett, "target"),
             Text(datei, "display") ?? Text(datei, "name"), Text(datei, "origin"), Text(datei, "path"),
-            Zahl(fortschritt, "completion"),
+            // Lieber selbst rechnen: „completion“ kann ein Wert sein, den AshtaPrint vor einer Minute ans Display geschickt hat.
+            Zahl(fortschritt, "filepos") is { } stelle && Zahl(datei, "size") is > 0 and var groesse ? Math.Min(100, stelle / groesse * 100) : Zahl(fortschritt, "completion"),
             Zahl(fortschritt, "printTimeLeft") is { } s ? TimeSpan.FromSeconds(s) : null,
             Text(j, "error"),
             Zahl(fortschritt, "printTime") is { } g ? TimeSpan.FromSeconds(g) : null,
@@ -235,6 +240,15 @@ public sealed class OctoPrintClient : IDisposable
     {
         using var r = await DownloadAsync(ort, pfad, null, ct);
         await using var s = await r!.Content.ReadAsStreamAsync(ct);
+        return await GcodeInfo.LesenAsync(s, ct);
+    }
+
+    /// <summary>Wie DateiLesenAsync, aber null, wenn die Datei so groß ist, dass sie den Pi während eines Drucks belasten könnte.</summary>
+    public async Task<GcodeInfo?> KleineDateiLesenAsync(string pfad, CancellationToken ct = default)
+    {
+        using var r = await DownloadAsync("local", pfad, Zeitplan.GroessteDatei, ct);
+        if (r is null) return null;
+        await using var s = await r.Content.ReadAsStreamAsync(ct);
         return await GcodeInfo.LesenAsync(s, ct);
     }
 
@@ -415,6 +429,36 @@ public sealed class OctoPrintClient : IDisposable
         throw new InvalidOperationException("Von der Kamera kam kein Bild. Versucht wurde:\n" + string.Join("\n", gruende));
     }
 
+    /// <summary>Adresse der Push-Schnittstelle, über die auch die Weboberfläche von OctoPrint ihre Daten bekommt.</summary>
+    public Uri PushAdresse => new UriBuilder(new Uri(_basis, "sockjs/websocket")) { Scheme = _basis.Scheme == "https" ? "wss" : "ws" }.Uri;
+
+    /// <summary>Tauscht den Schlüssel gegen eine Sitzung für die Push-Schnittstelle.</summary>
+    public async Task<Sitzung> AnmeldenAsync(CancellationToken ct = default)
+    {
+        using var inhalt = new StringContent("""{"passive":true}""", System.Text.Encoding.UTF8, "application/json");
+        using var r = await _anmeldung.PostAsync("api/login", inhalt, ct);
+        Pruefen(r);
+        using var d = JsonDocument.Parse(await r.Content.ReadAsStringAsync(ct));
+        if (Text(d.RootElement, "name") is not { } name || Text(d.RootElement, "session") is not { } sitzung)
+            throw new UnauthorizedAccessException("OctoPrint kennt den Schlüssel nicht mehr.");
+        using var r2 = await _anmeldung.GetAsync("api/currentuser", ct);
+        Pruefen(r2);
+        using var d2 = JsonDocument.Parse(await r2.Content.ReadAsStringAsync(ct));
+        var rechte = Kind(d2.RootElement, "permissions") is { ValueKind: JsonValueKind.Array } l
+            ? l.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).ToHashSet() : [];
+        return new(name, sitzung, rechte);
+    }
+
+    /// <summary>Befehle an den Drucker. Absichtlich nur solche, die nichts bewegen und nichts heizen.</summary>
+    public async Task DruckerbefehlAsync(CancellationToken ct, params string[] befehle)
+    {
+        if (befehle.Any(b => b.Split(' ')[0] is not ("M115" or "M73" or "M117") || b.Any(c => c is < ' ' or > '~')))
+            throw new ArgumentException("Dieser Befehl ist nicht vorgesehen.");
+        using var inhalt = new StringContent(JsonSerializer.Serialize(new { commands = befehle }), System.Text.Encoding.UTF8, "application/json");
+        using var r = await _http.PostAsync("api/printer/command", inhalt, ct);
+        Pruefen(r);
+    }
+
     /// <summary>Druckzustand und alle Heizungen, für „Alles ausschalten“.</summary>
     public async Task<Druckerlage> LageAsync(CancellationToken ct = default)
     {
@@ -500,5 +544,5 @@ public sealed class OctoPrintClient : IDisposable
     private static double? Zahl(JsonElement? e, string name) =>
         Kind(e, name) is { ValueKind: JsonValueKind.Number } v ? v.GetDouble() : null;
 
-    public void Dispose() { _http.Dispose(); _kamera.Dispose(); _hochladen.Dispose(); }
+    public void Dispose() { _http.Dispose(); _kamera.Dispose(); _hochladen.Dispose(); _anmeldung.Dispose(); }
 }

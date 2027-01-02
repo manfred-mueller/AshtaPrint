@@ -76,6 +76,10 @@ public sealed class Tagebuch(string ordner)
     public Eintrag? OffenerZu(string datei) =>
         datei.Length == 0 ? null : Eintraege.FirstOrDefault(e => e.Datei == datei && e.Ergebnis == Ergebnis.Offen && !e.HatFoto);
 
+    /// <summary>Jüngster offener Eintrag zu dieser Datei aus den letzten drei Tagen. Länger dauert kaum ein Druck samt Startcheck davor.</summary>
+    public Eintrag? JuengsterOffener(string datei, DateTime jetzt) =>
+        datei.Length == 0 ? null : Eintraege.FirstOrDefault(e => e.Datei == datei && e.Ergebnis == Ergebnis.Offen && e.Zeit > jetzt.AddDays(-3));
+
     public byte[]? Foto(Eintrag e) => e.HatFoto && File.Exists(FotoPfad(e)) ? File.ReadAllBytes(FotoPfad(e)) : null;
 
     /// <summary>
