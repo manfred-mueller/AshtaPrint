@@ -483,6 +483,7 @@ internal sealed class Hauptfenster : Form
     private void NurOctoPrintAnzeigen(CoreWebView2 web)
     {
         web.Settings.IsReputationCheckingRequired = false;
+        web.Settings.IsStatusBarEnabled = false;   // sonst steht "javascript:void(0)" unten links, auch noch in anderen Tabs
         web.NewWindowRequested += (_, e) => { e.Handled = true; ImBrowserOeffnen(e.Uri); };
         web.NavigationCompleted += (_, e) => SeiteFertig(e);
         web.NavigationStarting += (_, e) =>
