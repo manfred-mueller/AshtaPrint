@@ -38,10 +38,12 @@ internal sealed class Hauptfenster : Form
     private readonly CancellationTokenSource _ende = new();
 
     private readonly KiSeite _ki;
+    private readonly KamerasTab _kameras;
     private readonly Tagebuch _tagebuch = new(Path.Combine(Einstellungen.Ordner, "Tagebuch"));
     private readonly TagebuchSeite _tagebuchSeite;
     private Einstellungen _e = new();
     private bool _speichernErlaubt = true;
+    private bool _geladen;
     private OctoPrintClient? _client;
     private DruckStatus? _letzter;
     private GcodeInfo? _info;
@@ -80,7 +82,8 @@ internal sealed class Hauptfenster : Form
         var tabHilfe = _tabDrucken = new TabPage("Drucken") { Padding = new Padding(8), AllowDrop = true };
         tabHilfe.Controls.Add(BaueDrucken());
         tabs.TabPages.Add(tabWeb);
-        tabs.TabPages.Add(new KamerasSeite(() => _e, () => _client, Speichern, _ende.Token));
+        _kameras = new KamerasTab(new KamerasSeite(() => _e, () => _client, Speichern, _ende.Token), () => _e, Speichern, _ende.Token);
+        tabs.TabPages.Add(_kameras);
         tabs.TabPages.Add(tabHilfe);
         _ki = new KiSeite(Kontext, () => _e, Speichern, _tagebuch, _ende.Token);
         tabs.TabPages.Add(_ki);
@@ -112,8 +115,8 @@ internal sealed class Hauptfenster : Form
         _startbild.Versuchen += (_, _) => JetztVersuchen();
         _takt.Tick += async (_, _) => await StatusAsync();
         Load += async (_, _) => await StartAsync();
-        // Auch nachträglich: AshtaCam zum ersten Mal gestartet, zurück zu AshtaPrint, Tab ist da.
-        Activated += (_, _) => AshtaCamTab();
+        // Auch nachträglich: AshtaCam von Hand gestartet, zurück zu AshtaPrint, Reiter ist da.
+        Activated += (_, _) => { if (_geladen) _kameras.AshtaCamPruefen(); };
         FormClosing += (_, a) =>
         {
             if (a.CloseReason == CloseReason.UserClosing && WartetAufAusschalten() && MessageBox.Show(this,
@@ -123,10 +126,10 @@ internal sealed class Hauptfenster : Form
         };
     }
 
-    private void AshtaCamTab()
+    private async void AshtaCamEinrichten()
     {
-        if (_tabs.TabPages.OfType<AshtaCamSeite>().Any() || AshtaCamSeite.Finden() is null) return;
-        _tabs.TabPages.Insert(2, new AshtaCamSeite(_ende.Token));   // neben „Kameras“
+        _tabs.SelectedTab = _kameras;
+        await _kameras.AshtaCamEinrichtenAsync();
     }
 
     private MenuStrip BaueMenue()
@@ -152,7 +155,8 @@ internal sealed class Hauptfenster : Form
         m.Items.Add(new ToolStripMenuItem("&Datei", null, cura, standard, new ToolStripSeparator(), beenden));
         var fehler = new ToolStripMenuItem("&Fehler erklären …", null, (_, _) => FehlerErklaeren());
         var einrichtung = new ToolStripMenuItem("&Einrichtungshilfe …", null, (_, _) => EinrichtungZeigen());
-        m.Items.Add(new ToolStripMenuItem("&Hilfe", null, einrichtung, fehler, new ToolStripSeparator(), ueber));
+        var ashtaCam = new ToolStripMenuItem("&AshtaCam einrichten …", null, (_, _) => AshtaCamEinrichten());
+        m.Items.Add(new ToolStripMenuItem("&Hilfe", null, einrichtung, ashtaCam, fehler, new ToolStripSeparator(), ueber));
         return m;
     }
 
@@ -200,6 +204,8 @@ internal sealed class Hauptfenster : Form
         foreach (var f in _e.Filamente) _filament.Items.Add(f);
         ZeigeDrucker();
         _filament.SelectedIndex = Math.Max(0, _e.Filamente.FindIndex(f => f.Name == _e.LetztesFilament));
+        _geladen = true;
+        _kameras.AshtaCamPruefen();
 
         _ = Einzelstart.HorchenAsync(p => { try { BeginInvoke(() => VonAussen(p)); } catch (InvalidOperationException) { /* Fenster ist schon zu */ } }, _ende.Token);
         if (_startDatei is not null) VonAussen(_startDatei);

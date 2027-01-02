@@ -18,6 +18,10 @@ internal sealed class Einstellungen
     public string KiModell { get; set; } = GeminiAnbieter.StandardModell;
     /// <summary>„Beim Start nicht mehr zeigen“ in der Einrichtungshilfe.</summary>
     public bool EinrichtungAusgeblendet { get; set; }
+    /// <summary>„Nicht mehr anbieten“ im Reiter „AshtaCam“. Ist AshtaCam eingerichtet, erscheint er trotzdem.</summary>
+    public bool AshtaCamAusgeblendet { get; set; }
+    /// <summary>Im Tab „Kameras“ war zuletzt AshtaCam offen.</summary>
+    public bool AshtaCamGewaehlt { get; set; }
     public string LetztesFilament { get; set; } = "PETG";
     public List<Filament> Filamente { get; set; } = Filament.Vorgaben();
     public Drucker Drucker { get; set; } = Drucker.Ender3Pro;
