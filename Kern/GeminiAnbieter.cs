@@ -83,7 +83,7 @@ public sealed class GeminiAnbieter : IKiAnbieter, IDisposable
         using var doc = JsonDocument.Parse(json);
         var w = doc.RootElement;
         if (w.TryGetProperty("status", out var status) && status.GetString() is { } s && s != "completed")
-            throw new KiFehler($"Gemini hat keine vollständige Antwort geliefert (Status: {s}). Versuch es bitte noch einmal.");
+            throw new KiFehler("Gemini hat keine vollständige Antwort geliefert. Versuch es bitte noch einmal.");
 
         // Neben der Antwort können Schritte mit Überlegungen des Modells dabei sein.
         var text = string.Concat(w.GetProperty("steps").EnumerateArray()
@@ -119,12 +119,18 @@ public sealed class GeminiAnbieter : IKiAnbieter, IDisposable
         catch (JsonException) { }
 
         if (meldung?.Contains("API key", StringComparison.OrdinalIgnoreCase) == true || code is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-            return new KiFehler("Gemini lehnt den Schlüssel ab. Bitte prüfe ihn unter „Schlüssel …“.\n" + meldung);
+            return new KiFehler("Gemini lehnt den Schlüssel ab. Bitte prüfe ihn unter „Schlüssel …“.");
         if (code == HttpStatusCode.TooManyRequests)
             return new KiFehler("Das Gemini-Kontingent ist gerade aufgebraucht. Warte eine Minute. Hilft das nicht, ist das Tageskontingent leer.");
         if ((int)code >= 500)
             return new KiFehler("Gemini hat gerade eine Störung. Versuch es bitte später noch einmal.");
-        return new KiFehler($"Gemini meldet einen Fehler ({(int)code}): {meldung ?? "ohne Beschreibung"}");
+        if (meldung?.Contains("location is not supported", StringComparison.OrdinalIgnoreCase) == true)
+            return new KiFehler("Google bietet Gemini in deinem Land oder über diese Internetverbindung nicht an.");
+        if (code == HttpStatusCode.NotFound)
+            return new KiFehler("Google kennt das KI-Modell nicht mehr, das AshtaPrint benutzt. Vielleicht gibt es schon eine neuere Fassung von AshtaPrint.");
+        if (code == HttpStatusCode.RequestEntityTooLarge)
+            return new KiFehler("Die Anfrage ist für Gemini zu groß. Versuch es mit einem kleineren Foto.");
+        return new KiFehler($"Gemini meldet einen Fehler ({(int)code}).{(meldung is null ? "" : $" Im Original: „{meldung}“")}");
     }
 
     public void Dispose() => _http.Dispose();

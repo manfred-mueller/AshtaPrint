@@ -1,0 +1,8 @@
+{
+    "name": "AshtaPrint",
+    "author": "Manfred Mueller",
+    "version": "1.0.1",
+    "description": "Hands the sliced G-code to AshtaPrint, which checks it before printing.",
+    "api": 8,
+    "supported_sdk_versions": ["8.0.0"]
+}

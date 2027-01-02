@@ -51,7 +51,7 @@ internal sealed class FehlerDialog : Form
         string? problem = null;
         try { f = await pi.LetzterFehlerAsync(ct); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
-        catch (Exception ex) { problem = ex.Message; }
+        catch (Exception ex) { problem = Klartext.Fuer(ex); }
         if (IsDisposed) return;
 
         if (f is null && !string.IsNullOrEmpty(ausStatus)) f = new DruckerFehler(ausStatus, null);

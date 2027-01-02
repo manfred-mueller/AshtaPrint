@@ -7,7 +7,7 @@ using System.Text.Json;
 namespace AshtaPrint.Kern;
 
 public sealed record DruckStatus(string Zustand, double? Duese, double? DueseSoll, double? Bett, double? BettSoll,
-    string? Datei, string? DateiOrt, string? DateiPfad, double? Prozent, TimeSpan? Rest, string? Fehler)
+    string? Datei, string? DateiOrt, string? DateiPfad, double? Prozent, TimeSpan? Rest, string? Fehler, TimeSpan? Gedruckt = null, long? Position = null)
 {
     /// <summary>Zustand auf Deutsch. Unbekannte Texte bleiben, wie OctoPrint sie liefert.</summary>
     public string ZustandDeutsch => Zustand switch
@@ -21,6 +21,12 @@ public sealed record DruckStatus(string Zustand, double? Duese, double? DueseSol
         "Resuming" => "Setzt fort",
         "Finishing" => "Schließt ab",
         "Cancelling" => "Bricht ab",
+        "Opening serial connection" or "Opening serial port" or "Connecting" => "Verbindet sich mit dem Drucker",
+        "Detecting" or "Detecting serial connection" or "Detecting serial port" or "Detecting baudrate" => "Sucht den Drucker",
+        "Starting to send file to SD" or "Sending file to SD" or "Transferring file to SD" or "Transferring file to printer" => "Überträgt eine Datei zum Drucker",
+        "Error" => "Fehler",
+        _ when Zustand.StartsWith("Error:") => "Fehler",
+        _ when Zustand.StartsWith("Unknown State") => "Unbekannt",
         "Offline" => "Drucker nicht verbunden",
         _ when Zustand.StartsWith("Offline after error") => "Nach Fehler getrennt",
         _ => Zustand,
@@ -30,19 +36,29 @@ public sealed record DruckStatus(string Zustand, double? Duese, double? DueseSol
 /// <summary>Eine Druckdatei auf dem Pi. Gedruckt ist null, wenn OctoPrint keinen Druck davon kennt.</summary>
 public sealed record PiDatei(string Name, string Pfad, DateTimeOffset? Gedruckt, bool Erfolg, DateTimeOffset? Hochgeladen);
 
+/// <summary>So hat OctoPrint die Datei abgelegt. Der Name kann vom Original abweichen.</summary>
+public sealed record Hochgeladen(string Name, bool DruckGestartet);
+
+/// <summary>Größe und Änderungszeit einer Datei auf dem Pi. Daran ist zu erkennen, ob es noch dieselbe ist.</summary>
+public sealed record PiStand(string Pfad, long Groesse, long Geaendert);
+
+/// <summary>Die hochgeladene Datei fehlt auf dem Pi oder wurde dort ersetzt.</summary>
+public sealed class DateiVeraendert(string pfad) : Exception($"„{pfad}“ wurde auf dem Pi gelöscht oder ersetzt. Bitte lade die Datei noch einmal hoch.");
+
 /// <summary>Antwort auf eine Verbindungsanfrage: Diese Seite öffnet der Benutzer und bestätigt dort.</summary>
 public sealed record Anfrage(string Token, string? BestaetigungsSeite);
 
 /// <summary>
-/// Liest Daten aus OctoPrint. Bewusst gibt es hier keine Methode, die druckt, aufheizt oder
-/// verfährt. Geschrieben wird nur an zwei Stellen: die Anfrage nach einem Anwendungsschlüssel, und für
-/// „Alles ausschalten“ die Heizungen auf 0 und das Herunterfahren. Die KI hat darauf keinen Zugriff.
+/// Liest Daten aus OctoPrint. Geschrieben wird nur an drei Stellen: die Anfrage nach einem Anwendungsschlüssel,
+/// für „Alles ausschalten“ die Heizungen auf 0 und das Herunterfahren, und beim Hochladen einer Druckdatei, auf
+/// Wunsch mit Druckstart. Alles davon löst nur ein Klick aus. Die KI hat darauf keinen Zugriff.
 /// </summary>
 public sealed class OctoPrintClient : IDisposable
 {
     public const string AppName = "AshtaPrint";
     private readonly HttpClient _http;
     private readonly HttpClient _kamera;
+    private readonly HttpClient _hochladen;
     private readonly Uri _basis;
     public Uri Basis => _basis;
 
@@ -56,8 +72,12 @@ public sealed class OctoPrintClient : IDisposable
         _kamera = handler is null ? new HttpClient() : new HttpClient(handler);
         _kamera.Timeout = TimeSpan.FromSeconds(6);
         _kamera.MaxResponseContentBufferSize = 20 * 1024 * 1024;
+        // Große Dateien brauchen über ein langsames WLAN länger als jede andere Anfrage.
+        _hochladen = handler is null ? new HttpClient() : new HttpClient(handler);
+        _hochladen.BaseAddress = _basis;
+        _hochladen.Timeout = TimeSpan.FromMinutes(15);
         if (!string.IsNullOrEmpty(schluessel))
-            _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", schluessel);
+            _http.DefaultRequestHeaders.Authorization = _hochladen.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", schluessel);
     }
 
     public static Uri BasisAdresse(string adresse)
@@ -171,7 +191,9 @@ public sealed class OctoPrintClient : IDisposable
             Text(datei, "display") ?? Text(datei, "name"), Text(datei, "origin"), Text(datei, "path"),
             Zahl(fortschritt, "completion"),
             Zahl(fortschritt, "printTimeLeft") is { } s ? TimeSpan.FromSeconds(s) : null,
-            Text(j, "error"));
+            Text(j, "error"),
+            Zahl(fortschritt, "printTime") is { } g ? TimeSpan.FromSeconds(g) : null,
+            (long?)Zahl(fortschritt, "filepos"));
     }
 
     /// <summary>Letzte Fehlermeldung, die OctoPrint kennt. Null, wenn es keine gibt oder OctoPrint zu alt dafür ist.</summary>
@@ -211,17 +233,138 @@ public sealed class OctoPrintClient : IDisposable
     /// <summary>Lädt eine G-Code-Datei vom Pi und wertet sie aus.</summary>
     public async Task<GcodeInfo> DateiLesenAsync(string ort, string pfad, CancellationToken ct = default)
     {
+        using var r = await DownloadAsync(ort, pfad, null, ct);
+        await using var s = await r!.Content.ReadAsStreamAsync(ct);
+        return await GcodeInfo.LesenAsync(s, ct);
+    }
+
+    /// <summary>
+    /// Zeitangaben von Cura aus einer Datei auf dem Pi. Null, wenn keine darin stehen oder die Datei zu groß ist: OctoPrint 2.0
+    /// kann keine Teilabrufe und liest für jeden Download die ganze Datei in den Speicher des Pi.
+    /// </summary>
+    public async Task<Zeitplan?> ZeitplanAsync(string pfad, CancellationToken ct = default)
+    {
+        using var r = await DownloadAsync("local", pfad, Zeitplan.GroessteDatei, ct);
+        if (r is null) return null;
+        await using var s = await r.Content.ReadAsStreamAsync(ct);
+        return await Zeitplan.LesenAsync(s, ct);
+    }
+
+    /// <param name="hoechstens">Größte erlaubte Datei. Ist sie größer oder ihre Größe unbekannt, wird nichts geladen und das Ergebnis ist null.</param>
+    private async Task<HttpResponseMessage?> DownloadAsync(string ort, string pfad, long? hoechstens, CancellationToken ct)
+    {
         var teil = string.Join('/', pfad.Split('/').Select(Uri.EscapeDataString));
         using var eintrag = await JsonAsync($"api/files/{Uri.EscapeDataString(ort)}/{teil}", ct);
+        if (hoechstens is { } h && !(Zahl(eintrag?.RootElement, "size") <= h)) return null;
         var link = Text(Kind(eintrag?.RootElement, "refs"), "download")
             ?? throw new InvalidOperationException("Diese Datei lässt sich nicht herunterladen. Bei Dateien auf der SD-Karte geht das nicht.");
         // Den Schlüssel nur an den eigenen Server schicken, auch wenn der Link anders lautet.
         var ziel = new Uri(_basis, new Uri(_basis, link).PathAndQuery);
-        using var r = await _http.GetAsync(ziel, HttpCompletionOption.ResponseHeadersRead, ct);
-        Pruefen(r);
-        await using var s = await r.Content.ReadAsStreamAsync(ct);
-        return await GcodeInfo.LesenAsync(s, ct);
+        using var anfrage = new HttpRequestMessage(HttpMethod.Get, ziel);
+        var r = await _http.SendAsync(anfrage, HttpCompletionOption.ResponseHeadersRead, ct);
+        try { Pruefen(r); }
+        catch { r.Dispose(); throw; }
+        return r;
     }
+
+    /// <summary>Gibt es auf dem Pi schon eine Datei, die nach dem Hochladen überschrieben wäre? OctoPrint vergleicht den bereinigten Namen.</summary>
+    public async Task<bool> GibtEsSchonAsync(string name, CancellationToken ct = default) =>
+        (await DateienAsync(ct)).Any(d => string.Equals(d.Name, name, StringComparison.OrdinalIgnoreCase) || string.Equals(d.Pfad, name, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Legt eine Druckdatei auf dem Pi ab. Mit drucken=true startet OctoPrint sie danach, aber nur, wenn der Drucker bereit ist
+    /// und kein Druck läuft. Ob das geklappt hat, steht im Ergebnis.
+    /// </summary>
+    public async Task<Hochgeladen> HochladenAsync(string name, Stream inhalt, bool drucken, bool ueberschreiben, CancellationToken ct = default)
+    {
+        // Grenze und Namen selbst schreiben: .NET setzt sonst Anführungszeichen anders, als es der Upload-Teil von OctoPrint gewohnt ist.
+        var grenze = "AshtaPrint" + Guid.NewGuid().ToString("N");
+        using var form = new MultipartFormDataContent(grenze);
+        form.Headers.Remove("Content-Type");
+        form.Headers.TryAddWithoutValidation("Content-Type", "multipart/form-data; boundary=" + grenze);
+
+        var datei = new StreamContent(inhalt);
+        datei.Headers.ContentType = new("application/octet-stream");
+        datei.Headers.ContentDisposition = new("form-data") { Name = "\"file\"" };
+        if (name.All(c => c is >= ' ' and < (char)127 and not ('"' or '\\'))) datei.Headers.ContentDisposition.FileName = "\"" + name + "\"";
+        else datei.Headers.ContentDisposition.FileNameStar = name;
+        form.Add(datei);
+        Feld("print", drucken);
+        Feld("noOverwrite", !ueberschreiben);
+
+        HttpResponseMessage r;
+        try { r = await _hochladen.PostAsync("api/files/local", form, ct); }
+        catch (Exception ex) when (ex is HttpRequestException || (ex is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            throw new InvalidOperationException("Die Verbindung zu OctoPrint ist beim Hochladen abgerissen. " +
+                (drucken ? "Ob der Druck gestartet ist, weiß AshtaPrint nicht. Sieh bitte in OctoPrint nach." : "Versuch es bitte noch einmal."), ex);
+        }
+        using (r)
+        {
+            switch (r.StatusCode)
+            {
+                case HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden:
+                    throw new UnauthorizedAccessException("OctoPrint lehnt das Hochladen ab. Dem Benutzer, mit dem AshtaPrint verbunden ist, fehlt das Recht „File Upload“ (Dateien hochladen)" +
+                        (ueberschreiben ? " oder „File Delete“ (Dateien löschen), das zum Überschreiben nötig ist." : "."));
+                case HttpStatusCode.Conflict:
+                    throw new InvalidOperationException(ueberschreiben
+                        ? "OctoPrint überschreibt die Datei nicht, weil sie gerade gedruckt wird."
+                        : "Auf dem Pi liegt schon eine Datei mit diesem Namen, oder sie wird gerade gedruckt.");
+                case HttpStatusCode.RequestEntityTooLarge:
+                    throw new InvalidOperationException("Die Datei ist für OctoPrint zu groß.");
+            }
+            if (!r.IsSuccessStatusCode) throw new InvalidOperationException($"OctoPrint hat die Datei nicht angenommen (Fehler {(int)r.StatusCode}).");
+            using var d = JsonDocument.Parse(await r.Content.ReadAsStringAsync(ct));
+            var eintrag = Kind(Kind(d.RootElement, "files"), "local") ?? Kind(d.RootElement, "file");
+            return new(Text(eintrag, "path") ?? Text(eintrag, "name") ?? name, Kind(d.RootElement, "effectivePrint") is { ValueKind: JsonValueKind.True });
+        }
+
+        void Feld(string feld, bool wert)
+        {
+            var c = new StringContent(wert ? "true" : "false");
+            c.Headers.ContentType = null;
+            c.Headers.ContentDisposition = new("form-data") { Name = "\"" + feld + "\"" };
+            form.Add(c);
+        }
+    }
+
+    /// <summary>Null, wenn es die Datei nicht gibt oder OctoPrint Größe und Zeit nicht nennt.</summary>
+    public async Task<PiStand?> StandAsync(string pfad, CancellationToken ct = default)
+    {
+        using var r = await _http.GetAsync(DateiAdresse(pfad), ct);
+        if (r.StatusCode == HttpStatusCode.NotFound) return null;
+        Pruefen(r);
+        using var d = JsonDocument.Parse(await r.Content.ReadAsStringAsync(ct));
+        return Zahl(d.RootElement, "size") is { } g && Zahl(d.RootElement, "date") is { } z ? new(pfad, (long)g, (long)z) : null;
+    }
+
+    /// <summary>Druckt eine Datei, die schon auf dem Pi liegt, aber nur, wenn es noch dieselbe ist.</summary>
+    public async Task DruckenAsync(PiStand datei, CancellationToken ct = default)
+    {
+        if (await StandAsync(datei.Pfad, ct) != datei) throw new DateiVeraendert(datei.Pfad);
+        using var inhalt = new StringContent("""{"command":"select","print":true}""", System.Text.Encoding.UTF8, "application/json");
+        HttpResponseMessage r;
+        try { r = await _http.PostAsync(DateiAdresse(datei.Pfad), inhalt, ct); }
+        catch (Exception ex) when (ex is HttpRequestException || (ex is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            throw new InvalidOperationException("OctoPrint hat nicht geantwortet. Ob der Druck gestartet ist, weiß AshtaPrint nicht. Sieh bitte in OctoPrint nach.", ex);
+        }
+        using (r)
+        {
+            switch (r.StatusCode)
+            {
+                case HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden:
+                    throw new UnauthorizedAccessException("OctoPrint lehnt den Druck ab. Dem Benutzer, mit dem AshtaPrint verbunden ist, fehlt das Recht „Print“ (Drucken) oder „File Select“ (Datei auswählen).");
+                case HttpStatusCode.NotFound:
+                    throw new DateiVeraendert(datei.Pfad);
+                case HttpStatusCode.Conflict:
+                    throw new InvalidOperationException("Der Drucker ist nicht bereit, oder es läuft schon ein Druck.");
+            }
+            if (!r.IsSuccessStatusCode) throw new InvalidOperationException($"OctoPrint hat den Druck nicht gestartet (Fehler {(int)r.StatusCode}).");
+        }
+    }
+
+    private static string DateiAdresse(string pfad) => "api/files/local/" + string.Join('/', pfad.Split('/').Select(Uri.EscapeDataString));
 
     /// <summary>Adressen und Drehung der Kamera aus den Einstellungen von OctoPrint.</summary>
     public async Task<Kamera> KameraAsync(CancellationToken ct = default)
@@ -357,5 +500,5 @@ public sealed class OctoPrintClient : IDisposable
     private static double? Zahl(JsonElement? e, string name) =>
         Kind(e, name) is { ValueKind: JsonValueKind.Number } v ? v.GetDouble() : null;
 
-    public void Dispose() { _http.Dispose(); _kamera.Dispose(); }
+    public void Dispose() { _http.Dispose(); _kamera.Dispose(); _hochladen.Dispose(); }
 }

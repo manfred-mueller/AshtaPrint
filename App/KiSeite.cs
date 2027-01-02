@@ -5,7 +5,7 @@ namespace AshtaPrint;
 /// <summary>Was die KI-Seite vom Hauptfenster braucht.</summary>
 internal sealed record DruckKontext(Filament Filament, Drucker Drucker, GcodeInfo? Datei, string Dateiname, OctoPrintClient? Pi);
 
-/// <summary>Tab „KI“: Foto und Frage zusammenstellen, Vorschau zeigen, erst auf Klick senden.</summary>
+/// <summary>Tab „KI-Assistent“: Foto und Frage zusammenstellen, Vorschau zeigen, erst auf Klick senden.</summary>
 internal sealed class KiSeite : TabPage
 {
     private readonly PictureBox _bild = new() { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom, BorderStyle = BorderStyle.FixedSingle };
@@ -23,6 +23,8 @@ internal sealed class KiSeite : TabPage
     private readonly Button _insTagebuch = new() { Text = "Ins Tagebuch", AutoSize = true };
     private readonly CheckBox _erfahrungen = new() { Text = "Bewertete Drucke aus dem Tagebuch mitsenden", AutoSize = true };
     private readonly Label _stand = new() { AutoSize = true };
+    /// <summary>Steht fest über jeder Antwort, auch wenn man darin scrollt. Bei Fehlermeldungen ist sie aus, die stammen nicht von der KI.</summary>
+    private readonly Label _herkunft = new() { Text = "KI-generiert von Google Gemini, kann Fehler enthalten.", AutoSize = true, Margin = new Padding(3, 6, 3, 2), Visible = false };
     private readonly RichTextBox _antwort = new() { Dock = DockStyle.Fill, ReadOnly = true, DetectUrls = false };
 
     private readonly Func<DruckKontext> _kontext;
@@ -40,14 +42,14 @@ internal sealed class KiSeite : TabPage
     private int _leseNr;
     private bool _liest;
 
-    /// <summary>Eintrag der Auswahl. Ohne Pi-Datei ist es „nicht angegeben“ oder die Datei aus dem Tab „Assistent“.</summary>
-    private sealed record Wahl(string Text, PiDatei? Pi = null, bool Assistent = false)
+    /// <summary>Eintrag der Auswahl. Ohne Pi-Datei ist es „nicht angegeben“ oder die Datei aus dem Tab „Drucken“.</summary>
+    private sealed record Wahl(string Text, PiDatei? Pi = null, bool Geprueft = false)
     {
         public override string ToString() => Text;
-        public bool Gleich(Wahl? w) => w is not null && w.Assistent == Assistent && w.Pi?.Pfad == Pi?.Pfad;
+        public bool Gleich(Wahl? w) => w is not null && w.Geprueft == Geprueft && w.Pi?.Pfad == Pi?.Pfad;
     }
 
-    public KiSeite(Func<DruckKontext> kontext, Func<Einstellungen> einstellungen, Action speichern, Tagebuch tagebuch, CancellationToken ende) : base("KI")
+    public KiSeite(Func<DruckKontext> kontext, Func<Einstellungen> einstellungen, Action speichern, Tagebuch tagebuch, CancellationToken ende) : base("KI-Assistent")
     {
         (_kontext, _einstellungen, _speichern, _tagebuch, _ende) = (kontext, einstellungen, speichern, tagebuch, ende);
         Padding = new Padding(8);
@@ -108,7 +110,7 @@ internal sealed class KiSeite : TabPage
             (Text("Welcher Druck ist auf dem Foto? Dann kennt die KI deine Einstellungen."), SizeType.AutoSize, 0), (Zeile(_druck, _neuLaden), SizeType.AutoSize, 0), (_erfahrungen, SizeType.AutoSize, 0),
             (Text("Genau das wird gesendet, dazu das Foto links:"), SizeType.AutoSize, 0), (_vorschau, SizeType.Percent, 35),
             (Zeile(_senden, _insTagebuch, _schluessel, _stand), SizeType.AutoSize, 0),
-            (_antwort, SizeType.Percent, 65));
+            (_herkunft, SizeType.AutoSize, 0), (_antwort, SizeType.Percent, 65));
         var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
@@ -132,7 +134,7 @@ internal sealed class KiSeite : TabPage
 
     private GcodeInfo? Einstellungen(DruckKontext k) => _druck.SelectedItem switch
     {
-        Wahl { Assistent: true } => k.Datei,
+        Wahl { Geprueft: true } => k.Datei,
         Wahl { Pi: not null } => _piInfo,
         _ => null,
     };
@@ -142,7 +144,7 @@ internal sealed class KiSeite : TabPage
     {
         var k = _kontext();
         var neu = new List<Wahl> { new("Nicht angegeben, ohne Einstellungen senden") };
-        if (k.Datei is not null) neu.Add(new($"Aus dem Tab „Assistent“: {Kurz(k.Dateiname)}", Assistent: true));
+        if (k.Datei is not null) neu.Add(new($"Aus dem Tab „Drucken“: {Kurz(k.Dateiname)}", Geprueft: true));
         neu.AddRange(_piDateien.Take(50).Select(d => new Wahl(
             $"{Kurz(d.Name)}  ({(d.Gedruckt is { } g ? $"{(d.Erfolg ? "gedruckt" : "abgebrochen")} {g.LocalDateTime:dd.MM. HH:mm}" : (d.Hochgeladen is { } h ? $"hochgeladen {h.LocalDateTime:dd.MM. HH:mm}, " : "") + "kein Druck verzeichnet")})", d)));
         if (neu.SequenceEqual(_druck.Items.Cast<Wahl>())) return;
@@ -160,7 +162,7 @@ internal sealed class KiSeite : TabPage
     private async Task ListeLadenAsync()
     {
         if (_listeLaeuft || _liest) return;
-        if (_kontext().Pi is not { } pi) { _druckStand = "Für die Liste erst im Tab „Assistent“ verbinden"; Aktualisieren(); return; }
+        if (_kontext().Pi is not { } pi) { _druckStand = "Für die Liste erst im Tab „Drucken“ verbinden"; Aktualisieren(); return; }
         _listeLaeuft = true;
         _neuLaden.Enabled = false;
         try
@@ -169,7 +171,7 @@ internal sealed class KiSeite : TabPage
             _druckStand = "";
         }
         catch (OperationCanceledException) when (_ende.IsCancellationRequested) { return; }
-        catch (Exception ex) { _druckStand = "Liste vom Pi nicht lesbar: " + ex.Message; }
+        catch (Exception ex) { _druckStand = "Liste vom Pi nicht lesbar: " + Klartext.Fuer(ex); }
         finally { _listeLaeuft = false; if (!IsDisposed) _neuLaden.Enabled = true; }
         if (!IsDisposed) Aktualisieren();
     }
@@ -189,7 +191,7 @@ internal sealed class KiSeite : TabPage
             var stand = "";
             try { info = await Task.Run(() => pi.DateiLesenAsync("local", d.Pfad, _ende)); }
             catch (OperationCanceledException) when (_ende.IsCancellationRequested) { return; }
-            catch (Exception ex) { stand = "Einstellungen nicht lesbar: " + ex.Message; }
+            catch (Exception ex) { stand = "Einstellungen nicht lesbar: " + Klartext.Fuer(ex); }
             if (IsDisposed || nr != _leseNr) return;
             (_piInfo, _druckStand, _liest) = (info, stand, false);
         }
@@ -215,7 +217,7 @@ internal sealed class KiSeite : TabPage
         catch (Exception ex) when (ex is ArgumentException or OutOfMemoryException or System.Runtime.InteropServices.ExternalException and not System.Runtime.InteropServices.COMException)
         { Melden("Dieses Bildformat geht nicht. Bitte nimm JPG oder PNG. HEIC-Fotos vom iPhone musst du vorher umwandeln."); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
-        { Melden("Das Foto ließ sich nicht öffnen. Kommt es vom Handy, entsperre es und versuch es noch einmal.\n\n" + ex.Message); }
+        { Melden("Das Foto ließ sich nicht öffnen. Kommt es vom Handy, entsperre es und versuch es noch einmal.\n\n" + Klartext.Fuer(ex)); }
     }
 
     private void InsTagebuch()
@@ -223,7 +225,7 @@ internal sealed class KiSeite : TabPage
         if (_liest) { Melden("Einen Moment noch, die Einstellungen werden gerade vom Pi gelesen."); return; }
         var k = _kontext();
         var pi = (_druck.SelectedItem as Wahl)?.Pi;
-        var datei = _druck.SelectedItem switch { Wahl { Assistent: true } => k.Dateiname, Wahl { Pi: { } d } => d.Name, _ => "" };
+        var datei = _druck.SelectedItem switch { Wahl { Geprueft: true } => k.Dateiname, Wahl { Pi: { } d } => d.Name, _ => "" };
         var notiz = _frage.Text.Trim();
         if (_letzteAntwort is { } a) notiz = (notiz + "\nVorschlag der KI: " + a.Vorschlag).Trim();
         if (_jpeg is null && notiz.Length == 0 && datei.Length == 0) { Melden("Es gibt noch nichts einzutragen. Wähle zuerst ein Foto oder einen Druck."); return; }
@@ -237,7 +239,7 @@ internal sealed class KiSeite : TabPage
             _tagebuch.Speichern(e, _jpeg);
             Melden(alt is null ? "Eingetragen. Wie der Druck geworden ist, bewertest du im Tab „Tagebuch“." : "Der offene Eintrag zu diesem Druck ist ergänzt. Bewerten kannst du ihn im Tab „Tagebuch“.");
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Melden("Der Eintrag ließ sich nicht speichern.\n\n" + ex.Message); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Melden("Der Eintrag ließ sich nicht speichern.\n\n" + Klartext.Fuer(ex)); }
     }
 
     private void Einfuegen()
@@ -275,6 +277,7 @@ internal sealed class KiSeite : TabPage
         _senden.Enabled = false;
         _stand.Text = "Gemini überlegt …";
         _antwort.Clear();
+        _herkunft.Visible = false;
         _letzteAntwort = null;
         try
         {
@@ -286,7 +289,7 @@ internal sealed class KiSeite : TabPage
             if (frage.BildJpeg == _jpeg && text == _frage.Text && datei == Einstellungen(_kontext())) _letzteAntwort = a;
         }
         catch (OperationCanceledException) when (_ende.IsCancellationRequested) { }
-        catch (KiFehler ex) { if (!IsDisposed) _antwort.Text = ex.Message; }
+        catch (KiFehler ex) { if (!IsDisposed) _antwort.Text = Klartext.Fuer(ex); }
         finally
         {
             _sendet = false;
@@ -310,6 +313,7 @@ internal sealed class KiSeite : TabPage
             Absatz("\n" + titel, fett: true);
             foreach (var p in punkte) Absatz("• " + p);
         }
+        _herkunft.Visible = true;
         _antwort.Clear();
         Absatz("Deine Frage: " + (text.Trim().Length > 0 ? text.Trim() : KiTexte.FrageStandard) + "\n", farbe: SystemColors.GrayText);
         Absatz(a.Vorschlag, fett: true);
@@ -319,7 +323,7 @@ internal sealed class KiSeite : TabPage
         Liste("Sicher zu sehen", a.Sicher);
         Liste("Vielleicht", a.Vielleicht);
         Liste("Auf dem Foto nicht erkennbar", a.NichtErkennbar);
-        Absatz("\nDie KI kann sich irren. Ändere nur eine Sache und drucke dann einen neuen Test.");
+        Absatz("\nÄndere nur eine Sache und drucke dann einen neuen Test.");
         _antwort.Select(0, 0);
         _antwort.ScrollToCaret();
     }

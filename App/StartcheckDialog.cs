@@ -78,7 +78,7 @@ internal sealed class StartcheckDialog : Form
                 eintragen.Text = "Eingetragen";
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            { MessageBox.Show(this, "Der Eintrag ließ sich nicht speichern.\n\n" + ex.Message, Program.Titel, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            { MessageBox.Show(this, "Der Eintrag ließ sich nicht speichern.\n\n" + Klartext.Fuer(ex), Program.Titel, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         };
         _rolle.ValueChanged += (_, _) => Zeige();
         _spule.ValueChanged += (_, _) => Zeige();
@@ -92,11 +92,11 @@ internal sealed class StartcheckDialog : Form
         {
             _datei.Text = $"Datei: {k.Dateiname.Replace("&", "&&")}, Filament: {k.Filament.Name}";
             int warnungen = Regeln.Pruefen(g, k.Filament, k.Drucker).Count(b => b.Stufe == Stufe.Warnung);
-            if (warnungen > 0) { _datei.Text += $"\nDie Prüfung im Tab „Assistent“ zeigt {(warnungen == 1 ? "eine Warnung" : warnungen + " Warnungen")}. Sieh dort zuerst nach."; _datei.ForeColor = Color.OrangeRed; }
+            if (warnungen > 0) { _datei.Text += $"\nDie Prüfung im Tab „Drucken“ zeigt {(warnungen == 1 ? "eine Warnung" : warnungen + " Warnungen")}. Sieh dort zuerst nach."; _datei.ForeColor = Color.OrangeRed; }
             if (inOctoPrint is not null && inOctoPrint != k.Dateiname)
                 _datei.Text += $"\nIn OctoPrint ist gerade eine andere Datei ausgewählt: {inOctoPrint.Replace("&", "&&")}";
         }
-        else _datei.Text = "Noch keine Datei geprüft. Prüfe im Tab „Assistent“ zuerst deine Druckdatei, dann rechnet der Startcheck Filament und Fertigzeit aus.";
+        else _datei.Text = "Noch keine Datei geprüft. Prüfe im Tab „Drucken“ zuerst deine Druckdatei, dann rechnet der Startcheck Filament und Fertigzeit aus.";
         Zeige();
     }
 

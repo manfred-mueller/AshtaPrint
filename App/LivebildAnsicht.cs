@@ -98,7 +98,7 @@ internal sealed class LivebildAnsicht : Panel
         {
             if (IsDisposed || ct.IsCancellationRequested) return;
             Aufraeumen();
-            Zeige($"Das Livebild von „{_kamera.Name}“ geht gerade nicht.\n\n{ex.Message}");
+            Zeige($"Das Livebild von „{_kamera.Name}“ geht gerade nicht.\n\n{Klartext.Fuer(ex)}");
         }
     }
 
@@ -107,7 +107,7 @@ internal sealed class LivebildAnsicht : Panel
         Kamera? wie = null;
         if (_kamera.IstOctoPrint)
         {
-            if (pi is null) throw new InvalidOperationException("Für die OctoPrint-Kamera erst im Tab „Assistent“ mit OctoPrint verbinden.");
+            if (pi is null) throw new InvalidOperationException("Für die OctoPrint-Kamera erst im Tab „Drucken“ mit OctoPrint verbinden.");
             wie = await pi.KameraAsync(ct);
             if (_kamera.Livebild.Length == 0) return (Kameraabruf.LivebildMitZugang(await pi.LivebildFindenAsync(wie, ct), "", ""), wie);
         }

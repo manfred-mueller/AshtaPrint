@@ -28,6 +28,9 @@ internal sealed class Hauptfenster : Form
     private readonly Button _vomPi = new() { Text = "Gewählte Datei in OctoPrint prüfen", AutoSize = true, Enabled = false };
     private readonly Button _startcheck = new() { Text = "Startcheck …", AutoSize = true };
     private readonly Button _ausschalten = new() { Text = "Alles ausschalten …", AutoSize = true, Enabled = false };
+    private readonly Button _hochladen = new() { Text = "Hochladen", AutoSize = true, Enabled = false };
+    private readonly Button _drucken = new() { Text = "Hochladen und drucken …", AutoSize = true, Enabled = false };
+    private readonly Label _hochStand = new() { AutoSize = true };
     private readonly Label _dateiKopf = new() { AutoSize = true, Margin = new Padding(3, 8, 3, 8), Text = "Noch keine Datei geprüft. Du kannst eine G-Code-Datei auch hierher ziehen." };
     private readonly ListView _befunde = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.Nonclickable, MultiSelect = false };
     private readonly TextBox _erklaerung = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical };
@@ -43,12 +46,25 @@ internal sealed class Hauptfenster : Form
     private DruckStatus? _letzter;
     private GcodeInfo? _info;
     private string _infoName = "";
+    /// <summary>Die geprüfte Datei auf dem PC. Größe und Zeit zeigen, ob sie seit der Prüfung verändert wurde.</summary>
+    private sealed record PcDatei(string Pfad, long Laenge, DateTime Geaendert);
+    private PcDatei? _pcDatei;
+    /// <summary>Die geprüfte Datei, so wie sie nach dem Hochladen auf dem Pi liegt.</summary>
+    private PiStand? _aufPi;
+    private bool _laedtHoch;
+    private int _pruefLauf;
+    private readonly Restzeit _restzeit = new();
+    private readonly TabControl _tabs;
+    private readonly TabPage _tabWeb, _tabDrucken;
+    private readonly string? _startDatei;
     private bool _fragtGerade;
     private bool _nachDruckAus, _ausschaltDialog;
     private AusschaltenFenster? _ausschaltLauf;
 
-    public Hauptfenster()
+    /// <param name="startDatei">Druckdatei, die gleich nach dem Start geprüft wird, zum Beispiel aus Cura.</param>
+    public Hauptfenster(string? startDatei = null)
     {
+        _startDatei = startDatei;
         Text = Program.Titel;
         using (var symbol = typeof(Hauptfenster).Assembly.GetManifestResourceStream("AshtaPrint.ico")!) Icon = new Icon(symbol);
         Font = new Font("Segoe UI", 10);
@@ -56,13 +72,13 @@ internal sealed class Hauptfenster : Form
         MinimumSize = new Size(700, 500);
         StartPosition = FormStartPosition.CenterScreen;
 
-        var tabs = new TabControl { Dock = DockStyle.Fill };
-        var tabWeb = new TabPage("OctoPrint");
+        var tabs = _tabs = new TabControl { Dock = DockStyle.Fill };
+        var tabWeb = _tabWeb = new TabPage("OctoPrint");
         tabWeb.Controls.Add(_web);
         tabWeb.Controls.Add(_startbild);
         _startbild.Zeige(SucheText);
-        var tabHilfe = new TabPage("Assistent") { Padding = new Padding(8), AllowDrop = true };
-        tabHilfe.Controls.Add(BaueAssistent());
+        var tabHilfe = _tabDrucken = new TabPage("Drucken") { Padding = new Padding(8), AllowDrop = true };
+        tabHilfe.Controls.Add(BaueDrucken());
         tabs.TabPages.Add(tabWeb);
         tabs.TabPages.Add(new KamerasSeite(() => _e, () => _client, Speichern, _ende.Token));
         tabs.TabPages.Add(tabHilfe);
@@ -83,6 +99,8 @@ internal sealed class Hauptfenster : Form
             if (d.ShowDialog(this) == DialogResult.OK) await PruefePcAsync(d.FileName);
         };
         _vomPi.Click += async (_, _) => await PruefePiAsync();
+        _hochladen.Click += async (_, _) => await HochladenAsync(drucken: false);
+        _drucken.Click += async (_, _) => await HochladenAsync(drucken: true);
         _startcheck.Click += async (_, _) => await StartcheckAsync();
         _ausschalten.Click += (_, _) => Ausschalten();
         _erklaeren.Click += (_, _) => FehlerErklaeren();
@@ -90,7 +108,7 @@ internal sealed class Hauptfenster : Form
         _drucker.Click += (_, _) => DruckerWaehlen();
         _filament.SelectedIndexChanged += (_, _) => { if (_info is not null) ZeigeBefunde(); _ki.Aktualisieren(); };
         _befunde.SelectedIndexChanged += (_, _) =>
-            _erklaerung.Text = _befunde.SelectedItems.Count > 0 ? ((Befund)_befunde.SelectedItems[0].Tag!).Erklaerung : "";
+            _erklaerung.Text = _befunde.SelectedItems.Count > 0 ? Erklaerung((Befund)_befunde.SelectedItems[0].Tag!) : "";
         _startbild.Versuchen += (_, _) => JetztVersuchen();
         _takt.Tick += async (_, _) => await StatusAsync();
         Load += async (_, _) => await StartAsync();
@@ -105,6 +123,17 @@ internal sealed class Hauptfenster : Form
 
     private MenuStrip BaueMenue()
     {
+        var cura = new ToolStripMenuItem("Mit &Cura verbinden …", null, (_, _) =>
+        {
+            using var d = new CuraDialog();
+            d.ShowDialog(this);
+        });
+        // Windows lässt Programme die Standard-App nicht selbst ändern, sobald jemand eine gewählt hat. Es öffnet aber die passende Seite.
+        var standard = new ToolStripMenuItem("&G-Code-Dateien immer mit AshtaPrint öffnen …", null, (_, _) =>
+        {
+            try { Process.Start(new ProcessStartInfo("ms-settings:defaultapps?registeredAppMachine=" + Program.Titel) { UseShellExecute = true })?.Dispose(); }
+            catch (System.ComponentModel.Win32Exception ex) { Fehler("Die Windows-Einstellungen ließen sich nicht öffnen.", ex); }
+        });
         var beenden = new ToolStripMenuItem("&Beenden", null, (_, _) => Close()) { ShortcutKeyDisplayString = "Alt+F4" };
         var ueber = new ToolStripMenuItem($"&Über {Program.Titel} …", null, (_, _) =>
         {
@@ -112,13 +141,14 @@ internal sealed class Hauptfenster : Form
             d.ShowDialog(this);
         });
         var m = new MenuStrip { Font = Font };
-        m.Items.Add(new ToolStripMenuItem("&Datei", null, beenden));
+        m.Items.Add(new ToolStripMenuItem("&Datei", null, cura, standard, new ToolStripSeparator(), beenden));
         var fehler = new ToolStripMenuItem("&Fehler erklären …", null, (_, _) => FehlerErklaeren());
-        m.Items.Add(new ToolStripMenuItem("&Hilfe", null, fehler, new ToolStripSeparator(), ueber));
+        var einrichtung = new ToolStripMenuItem("&Einrichtungshilfe …", null, (_, _) => EinrichtungZeigen());
+        m.Items.Add(new ToolStripMenuItem("&Hilfe", null, einrichtung, fehler, new ToolStripSeparator(), ueber));
         return m;
     }
 
-    private Control BaueAssistent()
+    private Control BaueDrucken()
     {
         static FlowLayoutPanel Zeile(params Control[] c)
         {
@@ -129,9 +159,10 @@ internal sealed class Hauptfenster : Form
         static Label Text(string t) => new() { Text = t, AutoSize = true };
 
         _befunde.Columns.Add("Ergebnis", 110);
-        _befunde.Columns.Add("Prüfung", 700);
-        var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 7 };
-        for (int i = 0; i < 5; i++) t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        _befunde.Columns.Add("Prüfung", 360);
+        _befunde.Columns.Add("So änderst du es in Cura", 440);
+        var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 8 };
+        for (int i = 0; i < 6; i++) t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         t.RowStyles.Add(new RowStyle(SizeType.Absolute, 90));
         t.Controls.Add(Zeile(Text("OctoPrint-Adresse:"), _adresse, _verbinden, _erklaeren), 0, 0);
@@ -139,8 +170,9 @@ internal sealed class Hauptfenster : Form
         t.Controls.Add(Zeile(Text("Drucker:"), _drucker, _eigener, Text("Filament:"), _filament), 0, 2);
         t.Controls.Add(Zeile(_vomPc, _vomPi, _startcheck, _ausschalten), 0, 3);
         t.Controls.Add(_dateiKopf, 0, 4);
-        t.Controls.Add(_befunde, 0, 5);
-        t.Controls.Add(_erklaerung, 0, 6);
+        t.Controls.Add(Zeile(_hochladen, _drucken, _hochStand), 0, 5);
+        t.Controls.Add(_befunde, 0, 6);
+        t.Controls.Add(_erklaerung, 0, 7);
         return t;
     }
 
@@ -161,12 +193,128 @@ internal sealed class Hauptfenster : Form
         ZeigeDrucker();
         _filament.SelectedIndex = Math.Max(0, _e.Filamente.FindIndex(f => f.Name == _e.LetztesFilament));
 
+        _ = Einzelstart.HorchenAsync(p => { try { BeginInvoke(() => VonAussen(p)); } catch (InvalidOperationException) { /* Fenster ist schon zu */ } }, _ende.Token);
+        if (_startDatei is not null) VonAussen(_startDatei);
+
+        // Kommt die erste Datei gerade aus Cura, soll nichts davor stehen.
+        else if (!_e.EinrichtungAusgeblendet && EinrichtungDialog.Noetig(_e.Schluessel() is not null)) BeginInvoke(EinrichtungZeigen);
+
         // Beides zugleich: Die Statusabfrage wartet bis zu 15 Sekunden, so lange soll die Ansicht nicht stillstehen.
         var status = Task.CompletedTask;
         if (_e.Schluessel() is { } s) status = NutzeAsync(_e.Adresse, s);
         else _status.Text = "Nicht verbunden. „Verbinden“ öffnet eine Bestätigung im Browser.";
         await WebAsync(_e.Adresse);
         await status;
+    }
+
+    private void EinrichtungZeigen()
+    {
+        // Eine eben eingetippte Adresse zählt schon, auch wenn sie noch nicht verbunden ist.
+        var adresse = _adresse.Text.Trim() is { Length: > 0 } a ? a : _e.Adresse;
+        bool verbinden;
+        using (var d = new EinrichtungDialog(adresse, adresse == _e.Adresse && _e.Schluessel() is not null, _e.EinrichtungAusgeblendet, ImBrowserOeffnen))
+        {
+            d.ShowDialog(this);
+            verbinden = d.Verbinden;
+            if (d.NichtMehrZeigen != _e.EinrichtungAusgeblendet) { _e.EinrichtungAusgeblendet = d.NichtMehrZeigen; Speichern(); }
+        }
+        if (!verbinden) return;
+        _tabs.SelectedTab = _tabDrucken;
+        _adresse.Text = adresse;
+        _verbinden.PerformClick();
+    }
+
+    /// <summary>Ein weiterer Start von AshtaPrint, meist aus Cura: Fenster nach vorn, Datei prüfen.</summary>
+    private async void VonAussen(string? datei)
+    {
+        if (IsDisposed) return;
+        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        Activate();
+        if (datei is null) return;
+        _tabs.SelectedTab = _tabDrucken;
+        await PruefePcAsync(datei);
+    }
+
+    private void HochladenZeigen()
+    {
+        bool geht = _pcDatei is not null && _client is not null && !_laedtHoch;
+        _hochladen.Text = _aufPi is null ? "Hochladen" : "Hochgeladen";
+        _drucken.Text = _aufPi is null ? "Hochladen und drucken …" : "Drucken …";
+        _hochladen.Enabled = geht && _letzter is not null && _aufPi is null;
+        _drucken.Enabled = geht && _letzter is { Zustand: "Operational" } && _ausschaltLauf is not { IsDisposed: false, Laeuft: true };
+    }
+
+    private async Task HochladenAsync(bool drucken)
+    {
+        if (_pcDatei is not { } datei || _client is not { } c || _info is not { } info || _laedtHoch) return;
+        var name = Path.GetFileName(datei.Pfad);
+        if (drucken)
+        {
+            int warnungen = Regeln.Pruefen(info, Kontext().Filament, _e.Drucker).Count(b => b.Stufe == Stufe.Warnung);
+            var text = $"„{name}“ {(_aufPi is null ? "hochladen und sofort" : "jetzt")} drucken?\n\n" +
+                       (warnungen > 0 ? $"⚠ Die Prüfung hat {(warnungen == 1 ? "eine Warnung" : warnungen + " Warnungen")} ergeben.\n\n" : "") +
+                       $"• Ist das Druckbett leer und sauber?\n• Ist {Kontext().Filament.Name} eingelegt und reicht es ({info.FilamentMeter?.ToString("0.0") ?? "?"} m)?\n• Bleibt jemand in der Nähe, bis die erste Schicht liegt?";
+            if (MessageBox.Show(this, text, Program.Titel, MessageBoxButtons.YesNo, warnungen > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Question,
+                MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        }
+        // Während der Rückfrage kann aus Cura schon die nächste Datei gekommen sein. Gefragt wurde nach dieser hier.
+        if (datei != _pcDatei || c != _client) { _hochStand.Text = "Inzwischen hat sich die Auswahl geändert. Bitte noch einmal."; return; }
+        _laedtHoch = true;
+        HochladenZeigen();
+        _hochStand.Text = _aufPi is null ? "Lade hoch …" : "Starte den Druck …";
+        try
+        {
+            if (drucken && _aufPi is { } da)
+            {
+                await c.DruckenAsync(da, _ende.Token);
+                if (IsDisposed) return;
+                _hochStand.Text = "Der Druck startet.";
+                NachDruckstart();
+                return;
+            }
+
+            // Solange sie offen ist, kann kein anderes Programm sie ändern. Hochgeladen wird genau, was geprüft wurde.
+            await using var s = new FileStream(datei.Pfad, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, useAsync: true);
+            if (s.Length != datei.Laenge || File.GetLastWriteTimeUtc(datei.Pfad) != datei.Geaendert)
+                throw new InvalidOperationException("Die Datei hat sich seit der Prüfung geändert. Bitte prüfe sie noch einmal.");
+
+            bool ueberschreiben = false;
+            try { ueberschreiben = await c.GibtEsSchonAsync(name, _ende.Token); }
+            catch (UnauthorizedAccessException) { /* Ohne Recht auf die Liste sagt OctoPrint es beim Hochladen. */ }
+            if (IsDisposed) return;
+            if (ueberschreiben && MessageBox.Show(this, $"Auf dem Pi liegt schon „{name}“. Überschreiben?\n\nOctoPrint vergisst dabei, wie oft die alte Datei gedruckt wurde.",
+                Program.Titel, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) { _hochStand.Text = "Nicht hochgeladen."; return; }
+
+            var fertig = await c.HochladenAsync(name, s, drucken, ueberschreiben, _ende.Token);
+            PiStand? stand = null;
+            try { stand = await c.StandAsync(fertig.Name, _ende.Token); }
+            catch (Exception ex) when (ex is HttpRequestException or UnauthorizedAccessException or System.Text.Json.JsonException || (ex is OperationCanceledException && !_ende.IsCancellationRequested))
+            { /* Dann bleibt es bei „Hochladen“. */ }
+            if (IsDisposed) return;
+            if (datei == _pcDatei && c == _client && stand?.Groesse == datei.Laenge) _aufPi = stand;
+            _hochStand.Text = (datei == _pcDatei ? "" : $"„{name}“: ") + (fertig.DruckGestartet ? "Hochgeladen, der Druck startet." : "Hochgeladen, liegt jetzt in OctoPrint.");
+            if (fertig.DruckGestartet) NachDruckstart();
+            else if (drucken)
+                MessageBox.Show(this, "Die Datei liegt in OctoPrint, der Druck wurde aber nicht gestartet. Entweder ist der Drucker nicht bereit, " +
+                    "oder dem Benutzer von AshtaPrint fehlt in OctoPrint das Recht „Print“ (Drucken).", Program.Titel, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (OperationCanceledException) when (_ende.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            if (IsDisposed) return;
+            bool nurDruck = _aufPi is not null;
+            if (ex is DateiVeraendert) _aufPi = null;
+            _hochStand.Text = nurDruck ? "Druckstart nicht bestätigt." : "Nicht hochgeladen.";
+            Fehler(nurDruck ? "Beim Starten des Drucks gab es ein Problem." : "Das Hochladen hat nicht geklappt.", ex);
+        }
+        finally
+        {
+            _laedtHoch = false;
+            if (!IsDisposed) { HochladenZeigen(); _ = StatusAsync(); }
+        }
+
+        // Dort lässt sich der Druck verfolgen und anhalten. Kam inzwischen die nächste Datei, bleibt deren Ergebnis stehen.
+        void NachDruckstart() { if (datei == _pcDatei) _tabs.SelectedTab = _tabWeb; }
     }
 
     // Ein „&“ im Namen wäre sonst ein Tastenkürzel.
@@ -250,6 +398,8 @@ internal sealed class Hauptfenster : Form
             Program.Titel, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         Wachhalten.Setze(true);
         _ausschaltLauf = new AusschaltenFenster(ct => AblaufAsync(_e.Steckdosen, ct), nachDruck, ohneDrucker, _ende.Token);
+        _ausschaltLauf.Beendet += HochladenZeigen;
+        HochladenZeigen();
         _ausschaltLauf.Beendet += () => Wachhalten.Setze(_nachDruckAus);
         _ausschaltLauf.StartPosition = FormStartPosition.Manual;   // CenterParent wirkt nur bei ShowDialog
         _ausschaltLauf.Location = new Point(Left + (Width - _ausschaltLauf.Width) / 2, Top + (Height - _ausschaltLauf.Height) / 2);
@@ -306,7 +456,7 @@ internal sealed class Hauptfenster : Form
         catch (Exception ex) when (!IsDisposed)
         {
             _webSuche++;   // beendet die Suche
-            _startbild.Zeige("Die OctoPrint-Ansicht ließ sich nicht starten", "Der Tab „Assistent“ geht trotzdem.\n\n" + ex.Message);
+            _startbild.Zeige("Die OctoPrint-Ansicht ließ sich nicht starten", "Der Tab „Drucken“ geht trotzdem.\n\n" + Klartext.Fuer(ex));
         }
         catch { /* Fenster wurde während des Starts geschlossen */ }
     }
@@ -356,7 +506,7 @@ internal sealed class Hauptfenster : Form
     }
 
     private void KeinKontakt() => _startbild.Zeige("Kein Kontakt zu OctoPrint",
-        $"Ist OctoPrint gestartet? Gesucht wird unter {_webBasis}\nAshtaPrint versucht es alle paar Sekunden erneut. Die Adresse änderst du im Tab „Assistent“.", knopf: true);
+        $"Ist OctoPrint gestartet? Gesucht wird unter {_webBasis}\nAshtaPrint versucht es alle paar Sekunden erneut. Die Adresse änderst du im Tab „Drucken“.", knopf: true);
 
     /// <summary>
     /// Prüft den Anschluss selbst, weil der Browser erst nach vielen Sekunden aufgibt. Antwortet der Rechner,
@@ -411,7 +561,7 @@ internal sealed class Hauptfenster : Form
         // Nur Webadressen: Eine Seite soll über Windows keine anderen Programme starten können.
         if (!Uri.TryCreate(adresse, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https")) return;
         try { Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); }
-        catch (System.ComponentModel.Win32Exception ex) { _status.Text = "Der Browser ließ sich nicht öffnen: " + ex.Message; }
+        catch (System.ComponentModel.Win32Exception ex) { _status.Text = "Der Browser ließ sich nicht öffnen: " + Klartext.Fuer(ex); }
     }
 
     private async Task VerbindenAsync()
@@ -425,7 +575,7 @@ internal sealed class Hauptfenster : Form
             if (!await c.KannAnfragenAsync(_ende.Token))
                 throw new InvalidOperationException("Unter dieser Adresse antwortet kein OctoPrint mit Anwendungsschlüsseln.");
             var a = await c.SchluesselAnfragenAsync(_ende.Token);
-            _status.Text = "Bitte in OctoPrint bestätigen, am besten als Benutzer, der nur lesen darf.";
+            _status.Text = "Bitte in OctoPrint bestätigen.";
             if (a.BestaetigungsSeite is { } seite)
                 Process.Start(new ProcessStartInfo(seite) { UseShellExecute = true });
             else
@@ -440,7 +590,7 @@ internal sealed class Hauptfenster : Form
             await WebAsync(adresse);
         }
         catch (OperationCanceledException) when (_ende.IsCancellationRequested) { }
-        catch (Exception ex) { _status.Text = "Verbindung fehlgeschlagen: " + ex.Message; }
+        catch (Exception ex) { _status.Text = "Verbindung fehlgeschlagen: " + Klartext.Fuer(ex); }
         finally { if (!IsDisposed) _verbinden.Enabled = true; }
     }
 
@@ -452,9 +602,10 @@ internal sealed class Hauptfenster : Form
             var neu = new OctoPrintClient(adresse, schluessel);
             _client?.Dispose();
             _client = neu;
+            _aufPi = null;
             _ausschalten.Enabled = true;
         }
-        catch (ArgumentException ex) { _status.Text = ex.Message; return; }
+        catch (ArgumentException ex) { _status.Text = Klartext.Fuer(ex); return; }
         _takt.Start();
         await StatusAsync();
     }
@@ -468,13 +619,16 @@ internal sealed class Hauptfenster : Form
             var s = await c.StatusAsync(_ende.Token);
             if (IsDisposed || c != _client) return;
             _letzter = s;
+            var rest = _restzeit.Schaetzen(c, s, _ende.Token);
             static string Grad(double? ist, double? soll) => ist is null ? "–" : $"{ist:0} / {soll ?? 0:0} °C";
             var text = $"{s.ZustandDeutsch}   |   Düse {Grad(s.Duese, s.DueseSoll)}   |   Bett {Grad(s.Bett, s.BettSoll)}";
-            if (s.Datei is not null) text += $"   |   {s.Datei}";
-            if (s.Prozent is > 0 and < 100) text += $"   |   {s.Prozent:0} %, Rest {Regeln.Zeit(s.Rest)}";
-            if (!string.IsNullOrEmpty(s.Fehler)) text += $"\nFehler: {s.Fehler}\n„Fehler erklären“ sagt dir, was das bedeutet.";
+            // Eigene Zeile mit Beschriftung, sonst wirkt die Restzeit wie eine Angabe zur geprüften Datei darunter.
+            if (s.Datei is not null) text += (s.Zustand is "Starting" or "Printing" or "Pausing" or "Paused" or "Resuming" or "Finishing" or "Cancelling" ? "\nLäuft gerade: " : "\nIn OctoPrint gewählt: ") + s.Datei;
+            if (s.Prozent is > 0 and < 100) text += $"   |   {s.Prozent:0} %{Restzeit.Text(rest, s.Zustand == "Printing", DateTime.Now)}";
+            if (!string.IsNullOrEmpty(s.Fehler)) text += $"\nFehler: {Fehlerhilfe.Finde(s.Fehler)?.Titel ?? $"Drucker oder OctoPrint meldet „{s.Fehler}“"}\n„Fehler erklären“ sagt dir, was das bedeutet.";
             _status.Text = text;
             _vomPi.Enabled = s.DateiPfad is not null && s.DateiOrt == "local";
+            HochladenZeigen();
             DruckendePruefen(s);
         }
         catch (Exception ex)
@@ -482,7 +636,8 @@ internal sealed class Hauptfenster : Form
             if (IsDisposed || c != _client) return;
             _letzter = null;
             _vomPi.Enabled = false;
-            _status.Text = "OctoPrint antwortet nicht wie erwartet: " + ex.Message;
+            HochladenZeigen();
+            _status.Text = Klartext.Fuer(ex) + (Klartext.IstVoruebergehend(ex) ? " AshtaPrint versucht es weiter." : "");
         }
         finally { _fragtGerade = false; }
     }
@@ -490,23 +645,29 @@ internal sealed class Hauptfenster : Form
     private Task PruefePcAsync(string pfad) => PruefeAsync(Path.GetFileName(pfad), async ct =>
     {
         await using var s = File.OpenRead(pfad);
-        return await GcodeInfo.LesenAsync(s, ct);
+        var stand = new PcDatei(pfad, s.Length, File.GetLastWriteTimeUtc(pfad));
+        return (await GcodeInfo.LesenAsync(s, ct), stand);
     });
 
     private Task PruefePiAsync() => _client is { } c && _letzter is { DateiOrt: { } ort, DateiPfad: { } pfad } s
-        ? PruefeAsync(s.Datei ?? pfad, ct => c.DateiLesenAsync(ort, pfad, ct))
+        ? PruefeAsync(s.Datei ?? pfad, async ct => (await c.DateiLesenAsync(ort, pfad, ct), null))
         : Task.CompletedTask;
 
-    private async Task PruefeAsync(string name, Func<CancellationToken, Task<GcodeInfo>> lesen)
+    private async Task PruefeAsync(string name, Func<CancellationToken, Task<(GcodeInfo Info, PcDatei? Pc)>> lesen)
     {
+        int lauf = ++_pruefLauf;
         _vomPc.Enabled = false;
         UseWaitCursor = true;
         try
         {
             // Im Hintergrund, damit das Fenster bei großen Dateien bedienbar bleibt.
-            var info = await Task.Run(() => lesen(_ende.Token));
-            if (IsDisposed) return;
+            var (info, pc) = await Task.Run(() => lesen(_ende.Token));
+            if (IsDisposed || lauf != _pruefLauf) return;   // inzwischen kam eine neuere Datei
             _info = info;
+            _pcDatei = pc;
+            _aufPi = null;
+            _hochStand.Text = "";
+            HochladenZeigen();
             _infoName = name;
             ZeigeBefunde();
             _ki.Aktualisieren();
@@ -519,20 +680,24 @@ internal sealed class Hauptfenster : Form
     private void ZeigeBefunde()
     {
         if (_info is not { } g || _filament.SelectedItem is not Filament f) return;
-        _dateiKopf.Text = $"{_infoName}: {Regeln.Zeit(g.Druckzeit)}, {g.FilamentMeter?.ToString("0.0") ?? "?"} m Filament, " +
+        _dateiKopf.Text = $"Geprüfte Datei: {_infoName}   |   Druckzeit {Regeln.Zeit(g.Druckzeit)}, {g.FilamentMeter?.ToString("0.0") ?? "?"} m Filament, " +
                           $"Schichthöhe {g.Schichthoehe?.ToString("0.##") ?? "?"} mm, {g.Schichten?.ToString() ?? "?"} Schichten";
         _befunde.BeginUpdate();
         _befunde.Items.Clear();
+        bool englisch = Cura.Englisch();
         foreach (var b in Regeln.Pruefen(g, f, _e.Drucker))
-            _befunde.Items.Add(new ListViewItem([b.Stufe switch { Stufe.Ok => "✓ OK", Stufe.Hinweis => "ℹ Hinweis", _ => "⚠ Warnung" }, b.Titel]) { Tag = b });
+            _befunde.Items.Add(new ListViewItem([b.Stufe switch { Stufe.Ok => "✓ OK", Stufe.Tipp => "★ Tipp", Stufe.Hinweis => "ℹ Hinweis", _ => "⚠ Warnung" }, b.Titel, b.Vorschlag?.Kurz(englisch) ?? ""]) { Tag = b });
         _befunde.EndUpdate();
         if (_befunde.Items.Count > 0) _befunde.Items[0].Selected = true;
     }
 
+    private string Erklaerung(Befund b) =>
+        (b.Vorschlag is { } v ? $"So geht es: {v.Satz(Cura.Englisch(), _info?.Slicer?.StartsWith("Cura", StringComparison.OrdinalIgnoreCase) != false)}\n" : "").ReplaceLineEndings() + b.Erklaerung;
+
     private static string? Gezogen(DragEventArgs a)
     {
         if (a.Data?.GetData(DataFormats.FileDrop) is not string[] { Length: 1 } pfade) return null;
-        return Path.GetExtension(pfade[0]).ToLowerInvariant() is ".gcode" or ".gco" or ".g" ? pfade[0] : null;
+        return Einzelstart.IstDruckdatei(pfade[0]) ? pfade[0] : null;
     }
 
     private void Speichern()
@@ -552,5 +717,5 @@ internal sealed class Hauptfenster : Form
     }
 
     private void Fehler(string text, Exception ex) =>
-        MessageBox.Show(this, text + "\n\n" + ex.Message, Program.Titel, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        MessageBox.Show(this, text + "\n\n" + Klartext.Fuer(ex), Program.Titel, MessageBoxButtons.OK, MessageBoxIcon.Warning);
 }

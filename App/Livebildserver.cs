@@ -1,3 +1,4 @@
+using AshtaPrint.Kern;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Net;
@@ -78,7 +79,7 @@ internal sealed class Livebildserver : IDisposable
             return gut ? s : null;
         }
         catch (TimeoutException) { return null; }
-        catch (Win32Exception ex) { throw new InvalidOperationException("Der Baustein für das Livebild ließ sich nicht starten.\n\n" + ex.Message, ex); }
+        catch (Win32Exception ex) { throw new InvalidOperationException("Der Baustein für das Livebild ließ sich nicht starten.\n\n" + Klartext.Fuer(ex), ex); }
         finally { if (!gut) s.Dispose(); }
     }
 

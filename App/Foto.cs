@@ -64,7 +64,7 @@ internal static class Foto
         Bitmap bild;
         if (e.IstOctoPrint)
         {
-            if (pi is null) throw new InvalidOperationException("Für die OctoPrint-Kamera erst im Tab „Assistent“ mit OctoPrint verbinden.");
+            if (pi is null) throw new InvalidOperationException("Für die OctoPrint-Kamera erst im Tab „Drucken“ mit OctoPrint verbinden.");
             var (roh, k) = await pi.KamerabildAsync(ct);
             bild = WieOctoPrint(roh, k);
         }

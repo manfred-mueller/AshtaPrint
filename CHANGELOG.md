@@ -1,9 +1,27 @@
 # Changelog
 
+## [0.12.0] - 2026-12-31
+
+### Features
+- **Mit Cura verbinden.** Die mitgelieferte Erweiterung bringt den Knopf „Mit AshtaPrint prüfen“ in Cura. Er übergibt die fertige Druckdatei, und AshtaPrint prüft sie sofort. Die Einrichtung steht unter „Datei > Mit Cura verbinden …“.
+- **G-Code-Dateien per Doppelklick.** Das Setup verknüpft `.gcode` und `.gco` auf Wunsch mit AshtaPrint, das sie dann gleich prüft. Öffnet schon ein anderes Programm diese Dateien, ist der Haken nicht gesetzt.
+- **Fertig gegen …** Während des Drucks steht im Tab „Drucken“ die Uhrzeit, zu der er fertig sein soll. Sie rechnet mit den Zeiten, die Cura je Schicht vorhersagt, und mit dem echten Tempo deines Druckers. Der laufende Druck und die geprüfte Datei sind jetzt klar beschriftet.
+- **Sagt, was zu ändern ist.** Passt die Temperatur von Düse, erster Schicht oder Bett nicht, steht daneben der passende Wert und wo du ihn in Cura findest, zum Beispiel „Material > Drucktemperatur: 230 °C“. Ist Cura auf Englisch, stehen dort die englischen Namen.
+- **Lüfter und Tempo geprüft.** AshtaPrint liest beides aus der Druckdatei, auch für die erste Schicht. Das Tempo prüft es nur bei einfachen Druckern bis 240 °C, neuere schaffen sehr unterschiedlich viel. Lässt sich ohne sichtbaren Nachteil Zeit sparen, steht das als eigener Tipp unter den Warnungen.
+- **Fehlermeldungen auf Deutsch.** Bisher kamen an manchen Stellen englische Texte von Windows und .NET durch, zum Beispiel wenn OctoPrint nicht rechtzeitig antwortet.
+- **Klarere Namen.** Der Tab „Assistent“ heißt jetzt „Drucken“, der Tab „KI“ heißt „KI-Assistent“.
+- **KI-Antworten gekennzeichnet.** Über jeder Antwort im Tab „KI-Assistent“ steht, dass sie von Google Gemini erzeugt ist und Fehler enthalten kann.
+- **Buildnummer.** Unter „Über AshtaPrint“ steht hinter der Version eine Buildnummer. So lassen sich Testfassungen derselben Version unterscheiden.
+- **Einrichtungshilfe.** Fehlt Cura, die Erweiterung darin oder die Verbindung zu OctoPrint, hilft beim Start ein Fenster weiter. Auf Klick installiert es Cura mit WinGet oder öffnet eine Anleitung für OctoPrint. Es lässt sich abschalten und steht jederzeit unter „Hilfe“.
+- **Hochladen und drucken.** Eine geprüfte Datei vom PC geht mit einem Klick zu OctoPrint. „Hochladen und drucken …“ startet auch den Druck, aber erst nach einer Rückfrage. Hochgeladen wird genau die Datei, die geprüft wurde. Liegt sie schon auf dem Pi, startet „Drucken …“ sie ohne erneutes Hochladen.
+
+### Änderungen
+- **AshtaPrint läuft je Windows-Benutzer nur noch einmal.** Ein zweiter Start holt das offene Fenster nach vorn.
+
 ## [0.11.0] - 2026-12-30
 
 ### Features
-- **Alles ausschalten.** Der neue Knopf im Tab „Assistent“ schaltet die Heizungen aus, wartet, bis die Düse unter 50 °C ist, fährt den Raspberry Pi herunter und schaltet danach die gewählten Steckdosen aus. Auf Wunsch passiert das von selbst, wenn der laufende Druck fertig ist. Läuft ein Druck oder antwortet der Pi noch, bleibt der Strom an.
+- **Alles ausschalten.** Der neue Knopf im Tab „Drucken“ schaltet die Heizungen aus, wartet, bis die Düse unter 50 °C ist, fährt den Raspberry Pi herunter und schaltet danach die gewählten Steckdosen aus. Auf Wunsch passiert das von selbst, wenn der laufende Druck fertig ist. Läuft ein Druck oder antwortet der Pi noch, bleibt der Strom an.
 - **Steckdosen von Shelly.** Es gehen Steckdosen und Leisten ab der zweiten Generation, bei Leisten jede Dose einzeln und ohne Cloud. Ohne Steckdose fährt AshtaPrint nur den Pi herunter. Der OctoPrint-Benutzer braucht dafür die Rechte „System“ und „Steuerung“.
 
 ## [0.10.0] - 2026-12-29

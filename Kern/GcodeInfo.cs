@@ -31,6 +31,21 @@ public sealed class GcodeInfo
     /// </summary>
     public double? LuefterProzent { get; private set; }
 
+    /// <summary>Höchste Lüfterstufe in der ersten Schicht, in Prozent.</summary>
+    public double? LuefterErsteSchicht { get; private set; }
+
+    /// <summary>
+    /// Eingestelltes Tempo in mm/s ab der zweiten Schicht. Kleine Schichten bremst Cura, deshalb zählt das höchste Tempo,
+    /// mit dem mindestens 3 % des Weges gedruckt werden.
+    /// </summary>
+    public double? TempoAussenwand { get; private set; }
+    public double? TempoInnenwand { get; private set; }
+    public double? TempoFlaeche { get; private set; }
+    public double? TempoFuellung { get; private set; }
+    public double? TempoErsteSchicht { get; private set; }
+    /// <summary>Weg der Innenwände in mm, der ungebremst gedruckt wird.</summary>
+    public double WegInnenwand { get; private set; }
+
     /// <summary>
     /// Zahl der Wände. Steht sie nicht als geänderter Wert in der Datei, wird sie aus den Bahnen geschätzt:
     /// innere je äußere Wandbahn, davon der häufigste Wert aller Schichten. Curas Vorgabe hängt vom Material ab und steht nicht in der Datei.
@@ -57,6 +72,36 @@ public sealed class GcodeInfo
         int wand = 0, aussen = 0, innen = 0;   // wand: 0 keine, 1 außen, 2 innen
         bool inBahn = false;
         var waendeJeSchicht = new Dictionary<int, int>();
+        int schicht = 0;   // 1 ist die erste, bei einem Raft beginnt Cura unter null zu zählen
+        var wege = new Dictionary<double, double>[5];   // je Tempo der Weg: 0 außen, 1 innen, 2 oben und unten, 3 Füllung, 4 erste Schicht
+        for (int i = 0; i < wege.Length; i++) wege[i] = [];
+        int art = -1;
+        double x = 0, y = 0, tempo = 0;
+        bool relativ = false;
+        void Bewegung(string z, bool druckt)
+        {
+            double nx = relativ ? 0 : x, ny = relativ ? 0 : y;
+            bool e = false, xy = false;
+            foreach (var teil in z.AsSpan(3).Split(' '))
+            {
+                var w = z.AsSpan(3)[teil];
+                if (w.Length < 2 || !double.TryParse(w[1..], NumberStyles.Float, CultureInfo.InvariantCulture, out var v)) continue;
+                switch (w[0])
+                {
+                    case 'X': nx = v; xy = true; break;
+                    case 'Y': ny = v; xy = true; break;
+                    case 'F': tempo = v / 60; break;
+                    case 'E': e = true; break;
+                }
+            }
+            if (relativ) { nx += x; ny += y; }
+            double weg = Math.Sqrt((nx - x) * (nx - x) + (ny - y) * (ny - y));
+            (x, y) = (nx, ny);
+            if (!druckt || !e || !xy || art < 0 || schicht == 0 || tempo <= 0) return;
+            var d = wege[schicht == 1 ? 4 : art];
+            var t = Math.Round(tempo);
+            d[t] = d.GetValueOrDefault(t) + weg;
+        }
         void SchichtZaehlen()
         {
             if (aussen > 0) { int w = 1 + (int)Math.Round((double)innen / aussen); waendeJeSchicht[w] = waendeJeSchicht.GetValueOrDefault(w) + 1; }
@@ -68,8 +113,8 @@ public sealed class GcodeInfo
             if (roh.StartsWith(";SETTING_3 ", StringComparison.Ordinal)) { setting3.Append(roh, 11, roh.Length - 11); continue; }
             if (roh.StartsWith(';'))
             {
-                if (roh.StartsWith(";LAYER:")) { SchichtZaehlen(); wand = 0; }
-                else if (roh.StartsWith(";TYPE:")) { wand = roh.StartsWith(";TYPE:WALL-OUTER") ? 1 : roh.StartsWith(";TYPE:WALL-INNER") ? 2 : 0; inBahn = false; }
+                if (roh.StartsWith(";LAYER:")) { SchichtZaehlen(); wand = 0; art = -1; schicht++; if (schicht == 1) info.LuefterErsteSchicht = Math.Round(luefter / 255 * 100); }
+                else if (roh.StartsWith(";TYPE:")) { wand = roh.StartsWith(";TYPE:WALL-OUTER") ? 1 : roh.StartsWith(";TYPE:WALL-INNER") ? 2 : 0; inBahn = false; art = roh[6..].Trim() switch { "WALL-OUTER" => 0, "WALL-INNER" => 1, "SKIN" => 2, "FILL" => 3, _ => -1 }; }
                 // Zählt die Stufe am Ende der jeweils vorigen Schicht.
                 if (inSchicht && roh.StartsWith(";LAYER:")) luefterJeSchicht[luefter] = luefterJeSchicht.GetValueOrDefault(luefter) + 1;
                 info.Kommentar(roh, ref inSchicht);
@@ -81,10 +126,11 @@ public sealed class GcodeInfo
             if (semikolon >= 0) zeile = zeile[..semikolon];
             zeile = zeile.Trim();
             if (zeile.Length == 0) continue;
-            // Bewegungen machen fast die ganze Datei aus. Gebraucht wird nur, wo eine Wandbahn beginnt.
-            if (zeile.StartsWith("G0 ")) { inBahn = false; continue; }
+            // Bewegungen machen fast die ganze Datei aus. Gebraucht werden Tempo und Weg, und wo eine Wandbahn beginnt.
+            if (zeile.StartsWith("G0 ")) { inBahn = false; Bewegung(zeile, false); continue; }
             if (zeile.StartsWith("G1 "))
             {
+                Bewegung(zeile, true);
                 if (wand > 0 && !inBahn && zeile.Contains('E') && (zeile.Contains('X') || zeile.Contains('Y')))
                 {
                     inBahn = true;
@@ -116,10 +162,13 @@ public sealed class GcodeInfo
                     break;
                 case "M106":
                     luefter = s ?? 255;
+                    if (schicht == 1) info.LuefterErsteSchicht = Math.Max(info.LuefterErsteSchicht ?? 0, Math.Round(luefter / 255 * 100));
                     break;
                 case "M107":
                     luefter = 0;
                     break;
+                case "G90": relativ = false; break;
+                case "G91": relativ = true; break;
                 case "G28": info.HatHoming = true; break;
                 case "G29":
                     info.HatBettmessung = true;
@@ -128,11 +177,20 @@ public sealed class GcodeInfo
             }
         }
         if (luefterJeSchicht.Count > 0) info.LuefterProzent = Math.Round(luefterJeSchicht.MaxBy(x => x.Value).Key / 255 * 100);
+        (info.TempoAussenwand, info.TempoInnenwand, info.TempoFlaeche, info.TempoFuellung, info.TempoErsteSchicht) =
+            (Eingestellt(wege[0]), Eingestellt(wege[1]), Eingestellt(wege[2]), Eingestellt(wege[3]), Eingestellt(wege[4]));
+        info.WegInnenwand = wege[1].Where(w => w.Key >= info.TempoInnenwand).Sum(w => w.Value);
         info.ProfilAenderungen = LeseProfil(setting3.ToString());
         SchichtZaehlen();
         if (info.ProfilAenderungen.TryGetValue("wall_line_count", out var fest) && int.TryParse(fest, out var n)) info.Wandzahl = n;
         else if (waendeJeSchicht.Count > 0) (info.Wandzahl, info.WandzahlGeschaetzt) = (waendeJeSchicht.MaxBy(x => x.Value).Key, true);
         return info;
+    }
+
+    private static double? Eingestellt(Dictionary<double, double> wege)
+    {
+        double genug = wege.Values.Sum() * 0.03;
+        return genug > 0 ? wege.Where(w => w.Value >= genug).Max(w => w.Key) : null;
     }
 
     private void Kommentar(string z, ref bool inSchicht)

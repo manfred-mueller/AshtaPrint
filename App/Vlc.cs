@@ -20,7 +20,7 @@ internal static class Vlc
             }
             Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, ArgumentList = { adresse.AbsoluteUri } })?.Dispose();
         }
-        catch (Exception ex) when (ex is ArgumentException or Win32Exception) { Melden(fenster, "Das Livebild ließ sich nicht öffnen.\n\n" + ex.Message); }
+        catch (Exception ex) when (ex is ArgumentException or Win32Exception) { Melden(fenster, "Das Livebild ließ sich nicht öffnen.\n\n" + Klartext.Fuer(ex)); }
     }
 
     private static string? Finden()

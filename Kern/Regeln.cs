@@ -1,8 +1,9 @@
 namespace AshtaPrint.Kern;
 
-public enum Stufe { Ok, Hinweis, Warnung }
+/// <summary>Ein Tipp verbessert etwas, das auch so klappt. Hinweis und Warnung nennen etwas, das den Druck stören kann.</summary>
+public enum Stufe { Ok, Tipp, Hinweis, Warnung }
 
-public sealed record Befund(Stufe Stufe, string Titel, string Erklaerung);
+public sealed record Befund(Stufe Stufe, string Titel, string Erklaerung, Vorschlag? Vorschlag = null);
 
 /// <summary>Temperaturbereiche eines Filaments. Vorgaben sind Richtwerte, maßgeblich ist das Etikett der Rolle.</summary>
 public sealed record Filament(string Name, double DueseVon, double DueseBis, double BettVon, double BettBis, double LuefterMaxProzent, string? Hinweis = null)
@@ -50,25 +51,41 @@ public static class Regeln
     public static List<Befund> Pruefen(GcodeInfo g, Filament f, Drucker d)
     {
         var liste = new List<Befund>();
-        void Add(Stufe s, string t, string e) => liste.Add(new(s, t, e));
+        void Add(Stufe s, string t, string e, Vorschlag? v = null) => liste.Add(new(s, t, e, v));
+        var gut = Richtwert.Fuer(f.Name);
 
-        void Bereich(string was, double? ist, double von, double bis)
+        // Nie einen Wert vorschlagen, den Filament oder Drucker nicht vertragen. Zwei Warnungen zum selben Feld nennen so auch dieselbe Zahl.
+        static double? Ziel(double? gut, double von, double bis, double? grenze)
+        {
+            bis = Math.Min(bis, grenze ?? bis);
+            return von > bis ? null : Math.Clamp(gut ?? Math.Round((von + bis) / 10) * 5, von, bis);
+        }
+        double? duese = Ziel(gut?.Duese, f.DueseVon, f.DueseBis, d.DueseGrenze), bett = Ziel(gut?.Bett, f.BettVon, f.BettBis, d.BettGrenze);
+
+        void Bereich(string was, double? ist, double von, double bis, CuraFeld feld, double? ziel)
         {
             if (ist is null) Add(Stufe.Hinweis, $"{was}: nicht gefunden", "Die Datei setzt keine Temperatur. Bitte im Slicer nachsehen.");
-            else if (ist < von) Add(Stufe.Warnung, $"{was}: {ist:0} °C ist zu niedrig", $"Für {f.Name} sind {von:0} bis {bis:0} °C eingetragen. Ist das richtige Filament ausgewählt?");
-            else if (ist > bis) Add(Stufe.Warnung, $"{was}: {ist:0} °C ist zu hoch", $"Für {f.Name} sind {von:0} bis {bis:0} °C eingetragen. Ist das richtige Filament ausgewählt?");
+            else if (ist < von || ist > bis)
+                Add(Stufe.Warnung, $"{was}: {ist:0} °C ist zu {(ist < von ? "niedrig" : "hoch")}",
+                    $"{f.Name} braucht {von:0} bis {bis:0} °C. Ist ein anderes Filament eingelegt, wähle es oben aus, statt die Temperatur zu ändern." +
+                    (ziel is null ? $" Für {d.Name} ist {f.Name} zu heiß." : ""),
+                    ziel is { } z ? new(feld, z, "°C") : null);
             else Add(Stufe.Ok, $"{was}: {ist:0} °C passt", $"Der Bereich für {f.Name} ist {von:0} bis {bis:0} °C.");
         }
 
-        Bereich("Düse", g.DueseDruck, f.DueseVon, f.DueseBis);
+        Bereich("Düse", g.DueseDruck, f.DueseVon, f.DueseBis, CuraFeld.Duese, duese);
         if (g.DueseErsteSchicht is { } erste && erste != g.DueseDruck)
-            Bereich("Düse, erste Schicht", erste, f.DueseVon, f.DueseBis);
-        Bereich("Bett", g.Bett, f.BettVon, f.BettBis);
+            // Passt die Düse sonst, soll die erste Schicht genauso heiß sein.
+            Bereich("Düse, erste Schicht", erste, f.DueseVon, f.DueseBis, CuraFeld.DueseErste,
+                g.DueseDruck is { } haupt && haupt >= f.DueseVon && haupt <= Math.Min(f.DueseBis, d.DueseGrenze) ? haupt : duese);
+        Bereich("Bett", g.Bett, f.BettVon, f.BettBis, CuraFeld.Bett, bett);
 
         if (g.DueseMaximum > d.DueseGrenze)
-            Add(Stufe.Warnung, $"Düse wird bis {g.DueseMaximum:0} °C heiß", $"Für {d.Name} sind höchstens {d.DueseGrenze:0} °C eingetragen. Reicht ein PTFE-Schlauch bis an die Düse, kann er bei zu viel Hitze Schaden nehmen und Dämpfe abgeben.");
+            Add(Stufe.Warnung, $"Düse wird bis {g.DueseMaximum:0} °C heiß", $"Für {d.Name} sind höchstens {d.DueseGrenze:0} °C eingetragen. Reicht ein PTFE-Schlauch bis an die Düse, kann er bei zu viel Hitze Schaden nehmen und Dämpfe abgeben.",
+                duese is { } zd ? new(g.DueseDruck > d.DueseGrenze ? CuraFeld.Duese : CuraFeld.DueseErste, zd, "°C") : null);
         if (g.Bett > d.BettGrenze)
-            Add(Stufe.Warnung, $"Bett soll {g.Bett:0} °C heiß werden", $"Für {d.Name} sind höchstens {d.BettGrenze:0} °C eingetragen. Der Drucker erreicht das womöglich nicht und bricht ab.");
+            Add(Stufe.Warnung, $"Bett soll {g.Bett:0} °C heiß werden", $"Für {d.Name} sind höchstens {d.BettGrenze:0} °C eingetragen. Der Drucker erreicht das womöglich nicht und bricht ab.",
+                bett is { } zb ? new(CuraFeld.Bett, zb, "°C") : null);
 
         if (g.MaxX is { } x && g.MaxY is { } y && g.MaxZ is { } z)
         {
@@ -84,13 +101,66 @@ public static class Regeln
         if (g.MisstKaltesBett)
             Add(Stufe.Hinweis, "Bett wird kalt vermessen", "G29 läuft, bevor das Bett warm ist. Warm gemessen passt die erste Schicht besser.");
         if (g.LuefterProzent > f.LuefterMaxProzent)
-            Add(Stufe.Hinweis, $"Lüfter läuft meist mit {g.LuefterProzent:0} %", $"Für {f.Name} sind höchstens {f.LuefterMaxProzent:0} % eingetragen. Zu viel Luft kann die Schichten schlechter verbinden.");
+            Add(Stufe.Hinweis, $"Lüfter läuft meist mit {g.LuefterProzent:0} %", $"Für {f.Name} sind höchstens {f.LuefterMaxProzent:0} % eingetragen. Zu viel Luft kann die Schichten schlechter verbinden.",
+                new(CuraFeld.Luefter, Math.Min(gut?.Luefter ?? f.LuefterMaxProzent, f.LuefterMaxProzent), "%"));
+        else if (g.LuefterProzent < gut?.LuefterMin)
+            Add(Stufe.Hinweis, $"Lüfter läuft meist nur mit {g.LuefterProzent:0} %", $"{f.Name} braucht viel Luft. Sonst hängen Überhänge durch und Kanten werden unsauber.",
+                new(CuraFeld.Luefter, Math.Min(gut.Luefter, f.LuefterMaxProzent), "%"));
+        if (gut is not null && g.LuefterErsteSchicht > 0)
+            Add(Stufe.Hinweis, $"Erste Schicht: Lüfter läuft mit {g.LuefterErsteSchicht:0} %", "Ohne Lüfter haftet die erste Schicht besser auf dem Bett.", new(CuraFeld.LuefterErste, 0, "%"));
+
+        bool spartipp = false;
+        if (gut is not null && IstEinfach(d)) Tempo(g, f, d, gut, Add, out spartipp);
+
         if (f.Hinweis is { } hinweis)
-            Add(Stufe.Hinweis, $"Tipps für {f.Name}", hinweis);
-        if (g.Druckzeit > TimeSpan.FromHours(10) && g.Schichthoehe < 0.28)
-            Add(Stufe.Hinweis, $"Langer Druck: {Zeit(g.Druckzeit)}", $"Mit einer größeren Schichthöhe als {g.Schichthoehe:0.##} mm geht es schneller, dafür werden die Schichten sichtbarer.");
+            Add(Stufe.Tipp, $"Tipps für {f.Name}", hinweis);
+        // Nur ein Spartipp auf einmal.
+        if (!spartipp && g.Druckzeit > TimeSpan.FromHours(10) && g.Schichthoehe < 0.28)
+            Add(Stufe.Tipp, $"Langer Druck: {Zeit(g.Druckzeit)}", $"Mit einer größeren Schichthöhe als {g.Schichthoehe:0.##} mm geht es schneller, dafür werden die Schichten sichtbarer.");
 
         return [.. liste.OrderByDescending(b => b.Stufe)];
+    }
+
+    /// <summary>
+    /// Ältere und einfache Modelle, erkennbar an der vorsichtigen Grenze von 240 °C (siehe <see cref="DruckerListe"/>). Nur für sie gelten
+    /// die Tempo-Richtwerte. Neuere Drucker schaffen je nach Modell ein Vielfaches davon, da wäre eine feste Grenze falsch.
+    /// </summary>
+    public static bool IstEinfach(Drucker d) => d.DueseGrenze <= 240;
+
+    private static void Tempo(GcodeInfo g, Filament f, Drucker d, Richtwert gut, Action<Stufe, string, string, Vorschlag?> add, out bool spartipp)
+    {
+        spartipp = false;
+        // Curas Vorgabe ist 30 mm/s, bei Creality-Druckern 20.
+        if (g.TempoErsteSchicht > 30)
+            add(Stufe.Hinweis, $"Erste Schicht: {g.TempoErsteSchicht:0} mm/s ist schnell", "Langsam gedruckt haftet die erste Schicht besser.", new(CuraFeld.TempoErste, 20, "mm/s"));
+
+        (string Was, double? Ist, CuraFeld Feld, string[] Schluessel)[] teile =
+        [
+            ("Außenwand", g.TempoAussenwand, CuraFeld.TempoAussen, ["speed_wall_0", "speed_wall"]),
+            ("Innenwand", g.TempoInnenwand, CuraFeld.TempoInnen, ["speed_wall_x", "speed_wall"]),
+            ("Oben und unten", g.TempoFlaeche, CuraFeld.TempoFlaeche, ["speed_topbottom"]),
+            ("Füllung", g.TempoFuellung, CuraFeld.TempoFuellung, ["speed_infill"]),
+        ];
+        var schnell = teile.Where(t => t.Ist > gut.TempoMax).OrderByDescending(t => t.Ist).ToList();
+        if (schnell.Count > 0)
+        {
+            // Die anderen Tempi folgen in Cura der Druckgeschwindigkeit, außer sie sind einzeln geändert.
+            var einzeln = schnell.FirstOrDefault(t => t.Schluessel.Any(g.ProfilAenderungen.ContainsKey));
+            var (was, ist, feld, _) = einzeln.Feld is null ? schnell[0] : einzeln;
+            add(Stufe.Hinweis, $"{was}: {ist:0} mm/s ist schnell für {f.Name}", $"Auf Druckern wie {d.Name} klappt {f.Name} meist bis {gut.TempoMax:0} mm/s. Schneller haften die Schichten schlechter, oder es kommt zu wenig Filament.",
+                new(einzeln.Feld is null ? CuraFeld.Tempo : feld, gut.TempoMax, "mm/s"));
+            return;
+        }
+
+        // Cura druckt die Innenwand ab Werk doppelt so schnell wie die Außenwand, im Profil für Creality aber gleich langsam.
+        if (g.TempoInnenwand is not (> 0 and < 40) || g.TempoInnenwand > g.TempoAussenwand || g.Druckzeit is not { } zeit) return;
+        double alt = g.TempoInnenwand.Value, neu = Math.Min(Math.Floor(alt * 1.5 / 5) * 5, gut.TempoMax);
+        if (neu <= alt) return;
+        double minuten = g.WegInnenwand * (1 / alt - 1 / neu) / 60;
+        if (minuten < 10 || minuten < zeit.TotalMinutes * 0.05) return;
+        add(Stufe.Tipp, $"Zeit sparen: Innenwand mit {neu:0} statt {alt:0} mm/s",
+            $"Das spart bis zu {(minuten < 60 ? $"{Math.Floor(minuten / 5) * 5:0} Minuten" : Zeit(TimeSpan.FromMinutes(Math.Floor(minuten / 5) * 5)))}. Die Außenwand bleibt langsam, deshalb sieht der Druck von außen gleich aus.", new(CuraFeld.TempoInnen, neu, "mm/s"));
+        spartipp = true;
     }
 
     public static string Zeit(TimeSpan? t) => t is { } v ? $"{(int)v.TotalHours} h {v.Minutes:00} min" : "unbekannt";

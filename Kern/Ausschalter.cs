@@ -145,7 +145,7 @@ public sealed class Ausschalter(OctoPrintClient pi, Shelly? shelly, string shell
                 }
                 // Hängt ein Teil des Netzwerks an einer der Dosen, kommt keine Antwort mehr. Die übrigen trotzdem versuchen.
                 catch (Shelly.NichtErreichbar) { if (versuch == 3) { offen.Add($"Steckdose {n + 1}: keine Rückmeldung mehr."); break; } }
-                catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException) { offen.Add($"Steckdose {n + 1}: {ex.Message}"); break; }
+                catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException) { offen.Add($"Steckdose {n + 1}: {Klartext.Fuer(ex)}"); break; }
                 await Warte(TimeSpan.FromSeconds(2), ct);
             }
         }

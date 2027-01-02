@@ -11,7 +11,7 @@ internal sealed class EintragDialog : Form
     private readonly DruckKontext _k;
     private readonly CancellationToken _ende;
 
-    private sealed record Zeile(string Text, PiDatei? Pi = null, bool Assistent = false) { public override string ToString() => Text; }
+    private sealed record Zeile(string Text, PiDatei? Pi = null, bool Geprueft = false) { public override string ToString() => Text; }
 
     public Eintrag? Ergebnis { get; private set; }
 
@@ -36,7 +36,7 @@ internal sealed class EintragDialog : Form
         t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        t.Controls.Add(new Label { AutoSize = true, Text = $"Welcher Druck? Eingetragen wird er mit {k.Drucker.Name.Replace("&", "&&")} und {k.Filament.Name}, wie im Tab „Assistent“ gewählt." }, 0, 0);
+        t.Controls.Add(new Label { AutoSize = true, Text = $"Welcher Druck? Eingetragen wird er mit {k.Drucker.Name.Replace("&", "&&")} und {k.Filament.Name}, wie im Tab „Drucken“ gewählt." }, 0, 0);
         t.Controls.Add(_wahl, 0, 1);
         t.Controls.Add(_stand, 0, 2);
         t.Controls.Add(unten, 0, 3);
@@ -44,7 +44,7 @@ internal sealed class EintragDialog : Form
         CancelButton = ab;
         AcceptButton = _ok;
 
-        if (k.Datei is not null) _wahl.Items.Add(new Zeile("Aus dem Tab „Assistent“: " + k.Dateiname, Assistent: true));
+        if (k.Datei is not null) _wahl.Items.Add(new Zeile("Aus dem Tab „Drucken“: " + k.Dateiname, Geprueft: true));
         _wahl.Items.Add(new Zeile("Ohne Datei, nur Notiz und Foto"));
         _wahl.SelectedIndex = 0;
         _wahl.DoubleClick += async (_, _) => await EintragenAsync();
@@ -65,13 +65,13 @@ internal sealed class EintragDialog : Form
             _stand.Text = "";
         }
         catch (OperationCanceledException) when (_ende.IsCancellationRequested) { }
-        catch (Exception ex) { if (!IsDisposed) _stand.Text = "Liste vom Pi nicht lesbar: " + ex.Message; }
+        catch (Exception ex) { if (!IsDisposed) _stand.Text = "Liste vom Pi nicht lesbar: " + Klartext.Fuer(ex); }
     }
 
     private async Task EintragenAsync()
     {
         if (!_ok.Enabled || _wahl.SelectedItem is not Zeile z) return;
-        GcodeInfo? info = z.Assistent ? _k.Datei : null;
+        GcodeInfo? info = z.Geprueft ? _k.Datei : null;
         if (z.Pi is { } d && _k.Pi is { } pi)
         {
             _ok.Enabled = _wahl.Enabled = false;
@@ -82,12 +82,12 @@ internal sealed class EintragDialog : Form
             {
                 if (IsDisposed) return;
                 _ok.Enabled = _wahl.Enabled = true;
-                _stand.Text = "Einstellungen nicht lesbar: " + ex.Message;
+                _stand.Text = "Einstellungen nicht lesbar: " + Klartext.Fuer(ex);
                 return;
             }
             if (IsDisposed || !Visible) return;   // inzwischen abgebrochen
         }
-        Ergebnis = Eintrag.Neu(z.Pi?.Gedruckt?.LocalDateTime ?? DateTime.Now, z.Pi?.Name ?? (z.Assistent ? _k.Dateiname : ""), _k.Drucker.Name, _k.Filament.Name, info);
+        Ergebnis = Eintrag.Neu(z.Pi?.Gedruckt?.LocalDateTime ?? DateTime.Now, z.Pi?.Name ?? (z.Geprueft ? _k.Dateiname : ""), _k.Drucker.Name, _k.Filament.Name, info);
         DialogResult = DialogResult.OK;
     }
 }
