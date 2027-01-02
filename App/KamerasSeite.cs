@@ -2,7 +2,7 @@ using AshtaPrint.Kern;
 
 namespace AshtaPrint;
 
-/// <summary>Tab „Kameras“: ausgewählte Livebilder nebeneinander. Sie laufen nur, solange der Tab zu sehen ist.</summary>
+/// <summary>Reiter „Livebild“ im Tab „Kameras“: ausgewählte Livebilder nebeneinander. Sie laufen nur, solange er zu sehen ist.</summary>
 internal sealed class KamerasSeite : TabPage
 {
     private readonly FlowLayoutPanel _leiste = new() { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(4) };
@@ -13,7 +13,7 @@ internal sealed class KamerasSeite : TabPage
     private readonly CancellationToken _ende;
     private Form? _fenster;
 
-    public KamerasSeite(Func<Einstellungen> einstellungen, Func<OctoPrintClient?> pi, Action speichern, CancellationToken ende) : base("Kameras")
+    public KamerasSeite(Func<Einstellungen> einstellungen, Func<OctoPrintClient?> pi, Action speichern, CancellationToken ende) : base("Livebild")
     {
         (_einstellungen, _pi, _speichern, _ende) = (einstellungen, pi, speichern, ende);
         Controls.Add(_raster);

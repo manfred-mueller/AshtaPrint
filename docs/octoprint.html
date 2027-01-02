@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>OctoPrint einrichten · AshtaPrint</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="bilder/symbol.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:Nunito;src:url(schrift/nunito.woff2) format("woff2");font-weight:200 1000;font-display:swap}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c2027);--ink:light-dark(#12303a,#e4f1f3);--soft:light-dark(#48646d,#a3bdc4);--link:light-dark(#0e6a78,#8fd3db);--warm:light-dark(#ffe6d1,#3b2212);--sea:#0e6a78;--deep:#0a2b34;--orange:#ff7a1a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+html[lang=de] [lang=en],html[lang=en] [lang=de]{display:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Nunito,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul,ol{margin:0}
+h1,h2{font-weight:900;line-height:1.08;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(28px,3.6vw,40px)}h3{font-size:20px;font-weight:800;line-height:1.25}
+a{color:var(--link);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
+.in{max-width:1240px;margin:auto;padding-inline:max(16px,4vw)}
+header{background:var(--sea);color:#fff;--link:#fff;position:relative;overflow:hidden}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:0 24px;padding-block:12px}
+nav a{display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-decoration:none}
+nav a:hover{text-decoration:underline}
+nav .name{font-size:22px;font-weight:900;margin-right:auto}
+.sw a{padding-inline:12px;border-radius:22px}
+html[lang=de] .sw [hreflang=de],html[lang=en] .sw [hreflang=en]{background:#fff;color:var(--sea)}
+.hero{position:relative;--x:73%;min-height:min(47vw,560px);display:flex;align-items:center}
+.say{width:52%;padding-block:40px 72px;display:grid;gap:20px}
+.say p{font-size:18px;max-width:34em}
+.squid{position:absolute;left:var(--x);bottom:0;width:min(44vw,560px);transform:translateX(-50%)}
+.go{justify-self:start;display:inline-flex;align-items:center;min-height:52px;padding:8px 26px;border-radius:26px;background:#fff;color:var(--sea);font-weight:800;text-decoration:none}
+.go:hover{background:#eaf7f8}.acts{display:flex;flex-wrap:wrap;gap:12px}.alt{background:none;color:#fff;box-shadow:inset 0 0 0 2px #fff}.alt:hover{background:#ffffff22}
+.lay{position:relative;--x:73%}
+.lay i{display:block;height:18px;background:var(--orange);margin-bottom:4px}
+.lay i:last-child{margin:0}.nb{white-space:nowrap}
+.lay i:first-child{border-radius:0 9px 9px 0}
+.band{padding-block:clamp(48px,7vw,96px)}
+.warm{background:var(--warm)}
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:clamp(28px,4vw,64px);align-items:center}
+.two.r{grid-template-columns:minmax(0,8fr) minmax(0,5fr)}.two.r .shot,.two.r .msg{order:-1}
+.tx{display:grid;gap:18px;align-content:start}
+ul{padding-left:1.1em}li+li{margin-top:6px}ul li::marker{color:var(--orange)}
+.shot{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in;border-radius:10px}
+.shot img{display:block;width:100%;height:auto;border-radius:10px;box-shadow:0 0 0 1px #12303a33,0 18px 40px -16px #0a2b3488}
+.msg{background:var(--bg);border-radius:10px;overflow:hidden;box-shadow:0 18px 40px -16px #0a2b3488}.msg>div{padding:clamp(20px,3vw,36px);display:grid;gap:12px}.lcd{background:var(--sea);color:#eaf7f8;font:700 clamp(20px,2.6vw,30px)/1.3 ui-monospace,Consolas,monospace;padding:clamp(20px,3vw,36px)}
+.sea{background:var(--sea);color:#fff;--link:#fff}
+ol{list-style:none;padding:0;margin-top:44px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:32px;align-items:end}
+ol li+li{margin:0}ol li{display:grid;gap:10px;align-content:start;height:100%;grid-template-rows:72px auto}
+.st{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;margin-bottom:8px}
+.st i{height:14px;border-radius:7px;background:#8fd3db}.st i:first-child{background:var(--orange)}
+.three{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(32px,5vw,80px)}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px clamp(28px,4vw,56px);margin-top:36px}.trio>div{display:grid;gap:12px;align-content:start}
+.three p+p,.three p{max-width:38em}
+footer{background:var(--deep);color:#cfe3e7;--link:#fff;font-size:15px}
+footer .in{padding-block:40px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px 28px;align-items:start}
+footer img{width:64px}footer div div{display:grid;gap:10px;max-width:64em}
+dialog{border:0;padding:0;background:none;max-width:none;max-height:none;width:100%;height:100%;overflow:auto}
+dialog::backdrop{background:#0a2b34ee}
+dialog img{display:block;width:max(100%,900px);max-width:1099px;height:auto;margin:64px auto 24px}
+dialog button{position:fixed;top:10px;right:14px;min-height:44px;padding:0 20px;border:0;border-radius:22px;background:#fff;color:var(--sea);font:800 16px Nunito,sans-serif;cursor:pointer}
+@media(max-width:820px){
+
+.two,.two.r,.three,.trio{grid-template-columns:minmax(0,1fr)}.two.r .shot,.two.r .msg{order:0}
+ol{grid-template-columns:repeat(2,minmax(0,1fr))}
+nav .sec{display:none}}
+@media(max-width:600px){
+.hero{--x:64%;display:block}.lay{--x:64%}.say{width:auto;padding-block:20px 12px}
+.squid{position:relative;display:block;width:min(74vw,340px)}
+ol{grid-template-columns:minmax(0,1fr)}ol li{grid-template-rows:auto auto}
+footer .in{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+.law{max-width:800px;margin:0;display:grid;gap:14px}.law h1{margin-bottom:10px;hyphens:auto;overflow-wrap:anywhere}.law h2{font-size:24px;margin-top:22px}
+</style>
+</head>
+<body>
+<header><nav class="in"><a class="name" href="index.html">AshtaPrint</a>
+<span class="sw"><a href="#de" hreflang="de">Deutsch</a><a href="#en" hreflang="en">English</a></span></nav>
+<div class="lay" aria-hidden="true"><i style="width:73%"></i><i></i></div></header>
+<main class="band"><div class="in"><div class="law">
+<h1><span lang="de">OctoPrint einrichten</span><span lang="en">Set up OctoPrint</span></h1>
+<style>
+.law ol{display:block;list-style:decimal;padding-left:1.5em;margin:0}.law ol li{display:list-item;height:auto;padding-left:4px}.law ol li+li,.law ul li+li{margin-top:9px}.law ol li::marker{font-weight:800;color:var(--link)}
+.weg{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:12px;text-align:center;line-height:1.3;margin-block:10px}.weg b{background:var(--warm);border-radius:10px;padding:16px 10px}.weg i{font-style:normal;font-size:15px;color:var(--soft)}
+@media(max-width:600px){.weg{grid-template-columns:1fr;gap:6px}}
+.law h2+p,.law h2+ol,.law h2+ul{margin-top:-2px}
+</style>
+<p lang="de">Von der leeren Speicherkarte bis zum ersten Druck. Du brauchst keine Vorkenntnisse, nur etwas Geduld beim ersten Start.</p>
+<p lang="en">From an empty memory card to your first print. No experience needed, just a little patience during the first start.</p>
+<p lang="de"><a href="https://octoprint.org">OctoPrint</a> ist ein freies Programm, das deinen 3D-Drucker über das Heimnetz bedienbar macht. Es läuft auf einem kleinen Computer neben dem Drucker, dem Raspberry Pi. Das fertige Paket dafür heißt OctoPi.</p>
+<p lang="en"><a href="https://octoprint.org">OctoPrint</a> is free software that lets you operate your 3D printer over your home network. It runs on a small computer next to the printer, the Raspberry Pi. The ready-made package for it is called OctoPi.</p>
+<div class="weg"><b><span lang="de">PC mit AshtaPrint</span><span lang="en">PC with AshtaPrint</span></b><i><span lang="de">Heimnetz</span><span lang="en">Home network</span></i><b><span lang="de">Raspberry Pi mit OctoPrint</span><span lang="en">Raspberry Pi with OctoPrint</span></b><i><span lang="de">USB-Kabel</span><span lang="en">USB cable</span></i><b><span lang="de">3D-Drucker</span><span lang="en">3D printer</span></b></div>
+<h2><span lang="de">Das brauchst du</span><span lang="en">What you need</span></h2>
+<ul>
+<li><span lang="de"><strong>Raspberry Pi 3B, 3B+ oder 4B.</strong> Diese Modelle empfiehlt OctoPrint. Der Zero 2 geht auch, der Pi 5 seit OctoPi 1.1.0. Vom älteren Zero und Zero W rät OctoPrint ab.</span><span lang="en"><strong>Raspberry Pi 3B, 3B+ or 4B.</strong> OctoPrint recommends these models. The Zero 2 works too, and so does the Pi 5 since OctoPi 1.1.0. OctoPrint advises against the older Zero and Zero W.</span></li>
+<li><span lang="de"><strong>Passendes Netzteil:</strong> 5 V und 3 A mit USB-C für den Pi 4, 5 V und 2,5 A mit Micro-USB für den Pi 3. Ein Handy-Ladegerät ist oft zu schwach.</span><span lang="en"><strong>A suitable power supply:</strong> 5 V at 3 A with USB-C for the Pi 4, 5 V at 2.5 A with micro USB for the Pi 3. Phone chargers are often too weak.</span></li>
+<li><span lang="de"><strong>MicroSD-Karte</strong> ab 16 GB und ein Kartenleser für den PC. Die Karte wird komplett gelöscht.</span><span lang="en"><strong>MicroSD card</strong> with 16 GB or more, and a card reader for your PC. The card will be erased completely.</span></li>
+<li><span lang="de"><strong>USB-Datenkabel</strong> mit dem passenden Stecker für deinen Drucker. Reine Ladekabel gehen nicht.</span><span lang="en"><strong>USB data cable</strong> with the right plug for your printer. Charge-only cables will not work.</span></li>
+<li><span lang="de"><strong>Einen Drucker, den OctoPrint per USB steuern kann.</strong> Die <a href="index.html#daten">Druckerauswahl in AshtaPrint</a> enthält nur solche Modelle.</span><span lang="en"><strong>A printer that OctoPrint can control via USB.</strong> The <a href="index.html#daten">printer list in AshtaPrint</a> contains only such models.</span></li>
+</ul>
+<h2><span lang="de">1. Speicherkarte vorbereiten</span><span lang="en">1. Prepare the memory card</span></h2>
+<ol>
+<li><span lang="de">Lade den <a href="https://www.raspberrypi.com/software/">Raspberry Pi Imager</a> herunter, installiere und starte ihn. Stecke die Karte in den PC.</span><span lang="en">Download the <a href="https://www.raspberrypi.com/software/">Raspberry Pi Imager</a>, install and start it. Insert the card into your PC.</span></li>
+<li><span lang="de">Wähle dein Pi-Modell und klicke auf <strong>Weiter</strong>.</span><span lang="en">Choose your Pi model and click <strong>Next</strong>.</span></li>
+<li><span lang="de">Wähle beim Betriebssystem nacheinander <strong>Other specific-purpose OS</strong>, <strong>3D printing</strong>, <strong>OctoPi</strong> und die Fassung mit <strong>stable</strong>. Die Reihenfolge der Liste wechselt, scrolle also bei Bedarf.</span><span lang="en">For the operating system, choose <strong>Other specific-purpose OS</strong>, then <strong>3D printing</strong>, <strong>OctoPi</strong> and the version marked <strong>stable</strong>. The list order changes, so scroll if necessary.</span></li>
+<li><span lang="de">Wähle deine Speicherkarte. Achte auf die Größe, damit du nicht das falsche Laufwerk löschst.</span><span lang="en">Choose your memory card. Check its size so you do not erase the wrong drive.</span></li>
+</ol>
+<h2><span lang="de">2. Name, Passwort und WLAN eintragen</span><span lang="en">2. Enter name, password and Wi-Fi</span></h2>
+<p lang="de">Der Imager fragt jetzt die Einstellungen nacheinander ab. Trag sie gleich ein, dann findet der Pi von selbst ins WLAN.</p>
+<p lang="en">The Imager now asks for the settings one by one. Enter them now and the Pi will join your Wi-Fi by itself.</p>
+<ul>
+<li><span lang="de"><strong>Hostname:</strong> <code>octopi</code>. Unter diesem Namen sucht AshtaPrint den Pi von sich aus.</span><span lang="en"><strong>Hostname:</strong> <code>octopi</code>. This is the name AshtaPrint looks for by default.</span></li>
+<li><span lang="de"><strong>Lokalisierung:</strong> dein Land und deine Zeitzone, zum Beispiel über die Hauptstadt.</span><span lang="en"><strong>Localisation:</strong> your country and time zone, for example via the capital city.</span></li>
+<li><span lang="de"><strong>Benutzer:</strong> <code>pi</code> und ein eigenes Passwort. Das gilt für den Pi selbst, nicht für OctoPrint. Schreib es auf.</span><span lang="en"><strong>User:</strong> <code>pi</code> and a password of your own. This is for the Pi itself, not for OctoPrint. Write it down.</span></li>
+<li><span lang="de"><strong>WLAN:</strong> Name und Passwort deines WLANs. Nimm dasselbe Netz wie für den PC, kein Gastnetz. Mit einem Netzwerkkabel kannst du das überspringen.</span><span lang="en"><strong>Wi-Fi:</strong> your network’s name and password. Use the same network as your PC, not a guest network. With a network cable you can skip this.</span></li>
+<li><span lang="de"><strong>Fernzugriff:</strong> SSH aktivieren, mit Passwort. Das hilft später, falls du etwas reparieren musst.</span><span lang="en"><strong>Remote access:</strong> enable SSH with password. It helps later if something needs repairing.</span></li>
+</ul>
+<p lang="de">Klicke dann auf <strong>Schreiben</strong> und bestätige das Löschen. Warte, bis der Imager fertig ist. Will Windows die Karte danach formatieren, lehne das ab, sonst ist alles wieder weg.</p>
+<p lang="en">Then click <strong>Write</strong> and confirm the erasure. Wait until the Imager has finished. If Windows then offers to format the card, decline, or everything will be lost.</p>
+<h2><span lang="de">3. Pi starten und Drucker anschließen</span><span lang="en">3. Start the Pi and connect the printer</span></h2>
+<ol>
+<li><span lang="de">Stecke die Karte in den Pi und schließe das Netzteil an. Der erste Start dauert einige Minuten.</span><span lang="en">Insert the card into the Pi and connect the power supply. The first start takes a few minutes.</span></li>
+<li><span lang="de">Schalte den Drucker ein und verbinde ihn dann per USB-Kabel mit dem Pi.</span><span lang="en">Switch the printer on, then connect it to the Pi with the USB cable.</span></li>
+<li><span lang="de">Öffne am PC im Browser die Adresse <code>http://octopi.local</code>. Es erscheint der Einrichtungsassistent von OctoPrint.</span><span lang="en">On your PC, open <code>http://octopi.local</code> in the browser. The OctoPrint setup wizard appears.</span></li>
+</ol>
+<h2><span lang="de">4. OctoPrint einrichten</span><span lang="en">4. Set up OctoPrint</span></h2>
+<p lang="de">Der Assistent führt dich durch einige Seiten:</p>
+<p lang="en">The wizard takes you through a few pages:</p>
+<ul>
+<li><span lang="de"><strong>Sicherung wiederherstellen:</strong> überspringen, du fängst ja neu an.</span><span lang="en"><strong>Restore from a backup:</strong> skip this, as you are starting fresh.</span></li>
+<li><span lang="de"><strong>Zugangsbeschränkung:</strong> Denk dir Benutzername und Passwort für OctoPrint aus und klicke auf <strong>Account erstellen</strong>. Schreib beides auf.</span><span lang="en"><strong>Access Control:</strong> choose a user name and password for OctoPrint and click <strong>Create Account</strong>. Write both down.</span></li>
+<li><span lang="de"><strong>Onlineprüfung und Plugin-Blockliste:</strong> beides kannst du aktivieren. OctoPrint merkt dann, ob es online ist, und warnt vor problematischen Erweiterungen.</span><span lang="en"><strong>Online Connectivity Check and Plugin Blocklist:</strong> you can enable both. OctoPrint then knows whether it is online and warns about problematic plugins.</span></li>
+<li><span lang="de"><strong>Anonymous Usage Tracking:</strong> anonyme Nutzungsdaten an OctoPrint senden oder nicht, wie du möchtest.</span><span lang="en"><strong>Anonymous Usage Tracking:</strong> send anonymous usage data to OctoPrint or not, as you prefer.</span></li>
+<li><span lang="de"><strong>Druckerprofil:</strong> Trag Breite, Tiefe und Höhe des Druckraums und die Düsengröße ein, meist 0,4 mm. Die Maße stehen in der Anleitung deines Druckers.</span><span lang="en"><strong>Printer profile:</strong> enter width, depth and height of the build volume and the nozzle size, usually 0.4 mm. Your printer’s manual lists the dimensions.</span></li>
+</ul>
+<p lang="de">Klicke danach links unter <strong>Verbindung</strong> auf <strong>Verbinden</strong>. Die Vorgaben passen meistens. Zeigt OctoPrint die Temperaturen an, spricht es mit dem Drucker.</p>
+<p lang="en">Then click <strong>Connect</strong> under <strong>Connection</strong> on the left. The defaults usually work. Once OctoPrint shows temperatures, it is talking to the printer.</p>
+<p lang="de"><strong>Wichtig:</strong> Gib OctoPrint nicht über eine Portfreigabe im Router für das Internet frei. Fremde könnten sonst deinen Drucker steuern. <a href="https://octoprint.org/blog/2018/09/03/safe-remote-access/">OctoPrint erklärt sichere Wege</a> (auf Englisch).</p>
+<p lang="en"><strong>Important:</strong> do not expose OctoPrint to the internet by forwarding a port on your router. Strangers could take control of your printer. <a href="https://octoprint.org/blog/2018/09/03/safe-remote-access/">OctoPrint explains safe ways</a>.</p>
+<h2><span lang="de">5. AshtaPrint verbinden</span><span lang="en">5. Connect AshtaPrint</span></h2>
+<ol>
+<li><span lang="de"><a href="https://github.com/manfred-mueller/AshtaPrint/releases/latest">Lade AshtaPrint herunter</a> und installiere es.</span><span lang="en"><a href="https://github.com/manfred-mueller/AshtaPrint/releases/latest">Download AshtaPrint</a> and install it. Its interface is in German.</span></li>
+<li><span lang="de">Öffne den Tab „Assistent“. Bei der OctoPrint-Adresse steht schon <code>http://octopi.local</code>. Hast du einen anderen Namen gewählt, ändere sie.</span><span lang="en">Open the “Assistent” (assistant) tab. The OctoPrint address is already set to <code>http://octopi.local</code>. Change it if you chose a different name.</span></li>
+<li><span lang="de">Klicke auf <strong>Verbinden</strong>. Im Browser öffnet sich OctoPrint. Melde dich dort an und klicke auf <strong>Erlauben</strong>.</span><span lang="en">Click <strong>Verbinden</strong> (connect). OctoPrint opens in your browser. Log in there and click <strong>Allow</strong>.</span></li>
+<li><span lang="de">Zeigt AshtaPrint die Temperaturen des Druckers, bist du fertig. Das machst du nur einmal.</span><span lang="en">When AshtaPrint shows the printer’s temperatures, you are done. You only need to do this once.</span></li>
+</ol>
+<h2><span lang="de">6. Der erste Druck</span><span lang="en">6. Your first print</span></h2>
+<p lang="de">Zum Ausprobieren eignet sich das Benchy, ein kleines Boot, mit dem viele ihren Drucker testen.</p>
+<p lang="en">A good first model is the Benchy, a small boat many people use to test their printer.</p>
+<ol>
+<li><span lang="de">Lade das <a href="https://www.3dbenchy.com/download/">Benchy als STL-Datei</a> herunter.</span><span lang="en">Download the <a href="https://www.3dbenchy.com/download/">Benchy as an STL file</a>.</span></li>
+<li><span lang="de">Öffne es in einem Slicer, zum Beispiel <a href="https://ultimaker.com/software/ultimaker-cura/">UltiMaker Cura</a>. Der Slicer macht aus dem Modell eine Druckdatei. Wähle dort deinen Drucker und dein Filament, klicke auf <strong>Slice</strong> und speichere die G-Code-Datei auf dem PC.</span><span lang="en">Open it in a slicer such as <a href="https://ultimaker.com/software/ultimaker-cura/">UltiMaker Cura</a>. The slicer turns the model into a print file. Choose your printer and filament there, click <strong>Slice</strong> and save the G-code file to your PC.</span></li>
+<li><span lang="de">Wähle in AshtaPrint im Tab „Assistent“ Drucker und Filament und klicke auf <strong>Datei vom PC prüfen …</strong>. Bei einer Warnung steht dabei, was sie bedeutet.</span><span lang="en">In AshtaPrint’s “Assistent” tab, choose printer and filament and click <strong>Datei vom PC prüfen …</strong> (check file from PC). Any warning comes with an explanation in German.</span></li>
+<li><span lang="de">Lege Filament ein und sieh nach, ob das Druckbett leer, sauber und eingestellt ist.</span><span lang="en">Load the filament and check that the print bed is empty, clean and levelled.</span></li>
+<li><span lang="de">Lade die Datei im Tab „OctoPrint“ links unter „Dateien“ mit <strong>Upload</strong> hoch. Wähle dort bei der Datei das kleine Symbol <strong>Laden</strong> und klicke dann auf <strong>Drucken</strong>.</span><span lang="en">In the “OctoPrint” tab, <strong>Upload</strong> the file under “Files” on the left. Choose the small <strong>Load</strong> icon next to the file, then click <strong>Print</strong>.</span></li>
+<li><span lang="de">Bleib dabei und beobachte vor allem die erste Schicht. Haftet sie nicht, brich ab und versuch es noch einmal.</span><span lang="en">Stay with it and watch the first layer in particular. If it does not stick, cancel and try again.</span></li>
+</ol>
+<p lang="de">Lass den Drucker nicht unbeaufsichtigt laufen.</p>
+<p lang="en">Do not leave the printer running unattended.</p>
+<h2><span lang="de">Wenn etwas nicht klappt</span><span lang="en">If something does not work</span></h2>
+<h3><span lang="de">octopi.local öffnet sich nicht</span><span lang="en">octopi.local does not open</span></h3>
+<p lang="de">Warte beim ersten Start ein paar Minuten und lade die Seite neu. Sind PC und Pi im selben Netz? Hilft das nicht, such in der Geräteliste deines Routers nach „octopi“ und gib die Zahlenadresse ein, zum Beispiel <code>http://192.168.178.50</code>. Diese Adresse geht auch in AshtaPrint.</p>
+<p lang="en">On the first start, wait a few minutes and reload the page. Are the PC and the Pi on the same network? If that does not help, look for “octopi” in your router’s device list and enter its number address, for example <code>http://192.168.178.50</code>. That address also works in AshtaPrint.</p>
+<h3><span lang="de">Der Pi erscheint nicht im Router</span><span lang="en">The Pi is missing from the router</span></h3>
+<p lang="de">Meist ist beim WLAN ein Tippfehler passiert. Schreib die Karte noch einmal und prüfe Name und Passwort. Oder schließe den Pi per Netzwerkkabel an.</p>
+<p lang="en">Usually there is a typo in the Wi-Fi details. Write the card again and check name and password. Or connect the Pi with a network cable.</p>
+<h3><span lang="de">OctoPrint findet den Drucker nicht</span><span lang="en">OctoPrint does not find the printer</span></h3>
+<p lang="de">Ist der Drucker eingeschaltet? Probier ein anderes USB-Kabel, denn manche können nur laden. Lade die Seite danach neu.</p>
+<p lang="en">Is the printer switched on? Try another USB cable, as some can only charge. Then reload the page.</p>
+<p lang="de">Mehr Hilfe bieten die <a href="https://octoprint.org/download/">Installationsseite von OctoPrint</a> und das <a href="https://community.octoprint.org">OctoPrint-Forum</a>, beide auf Englisch.</p>
+<p lang="en">For more help, see the <a href="https://octoprint.org/download/">OctoPrint installation page</a> and the <a href="https://community.octoprint.org">OctoPrint forum</a>.</p>
+<p lang="de">AshtaPrint gehört nicht zum OctoPrint-Projekt und wird nicht von ihm unterstützt. Stand: 31. Dezember 2026, OctoPi 1.1.0 mit OctoPrint 2.0.3.</p>
+<p lang="en">AshtaPrint is not part of the OctoPrint project and is not supported by it. Last updated: 31 December 2026, OctoPi 1.1.0 with OctoPrint 2.0.3.</p>
+</div></div></main>
+<footer><div class="in">
+<img src="bilder/symbol.svg" width="64" height="64" alt="">
+<div>
+<p lang="de">„Ashta“ ist Sanskrit für „acht“, wie die acht Arme des Kalmars. Seine zwei Fangarme stehen für die KI und reichen dir einen einzigen Vorschlag.</p>
+<p lang="en">“Ashta” is Sanskrit for “eight”, like the squid’s eight arms. Its two tentacles stand for the AI and hand you a single suggestion.</p>
+<p lang="de"><strong>Wer steckt dahinter?</strong> AshtaPrint ist ein Projekt von Manfred Müller, ebenso wie <a href="https://thetavoice.de">ThetaVoice</a> (Android-App für Selbsthypnose und Affirmationen), <a href="https://github.com/manfred-mueller/DHLabel">DHLabel</a> (bringt DHL-Paketmarken unter Windows aufs A6-Etikett) und <a href="https://github.com/manfred-mueller/Wrok">Wrok</a> (Windows-Programm für Rollenspiele mit Grok).</p>
+<p lang="en"><strong>Who is behind it?</strong> AshtaPrint is a project by Manfred Müller, as are <a href="https://thetavoice.de">ThetaVoice</a> (Android app for self-hypnosis and affirmations), <a href="https://github.com/manfred-mueller/DHLabel">DHLabel</a> (prints DHL parcel labels in A6 format on Windows) and <a href="https://github.com/manfred-mueller/Wrok">Wrok</a> (Windows program for role-playing with Grok).</p>
+<p lang="de">Freie Software unter der <a href="https://github.com/manfred-mueller/AshtaPrint/blob/main/LICENSE">GNU GPL, Version 2</a>. Quellcode auf <a href="https://github.com/manfred-mueller/AshtaPrint">GitHub</a>.</p>
+<p lang="en">Free software under the <a href="https://github.com/manfred-mueller/AshtaPrint/blob/main/LICENSE">GNU GPL, version 2</a>. Source on <a href="https://github.com/manfred-mueller/AshtaPrint">GitHub</a>.</p>
+<p lang="de">Kompatibel mit OctoPrint®. <a href="https://octoprint.org">OctoPrint ist eine eingetragene Marke.</a></p>
+<p lang="en">Compatible with OctoPrint®. <a href="https://octoprint.org">OctoPrint is a registered trademark.</a></p>
+<p lang="de"><a href="impressum.html">Impressum</a> &nbsp; <a href="datenschutz.html">Datenschutz</a></p>
+<p lang="en"><a href="impressum.html">Legal notice</a> &nbsp; <a href="datenschutz.html">Privacy</a></p>
+</div></div></footer>
+<script>
+{
+const root=document.documentElement;
+const lang=l=>{root.lang=l;for(const a of document.querySelectorAll('a[href*=".html"]'))a.hash=l};
+const read=()=>{const h=location.hash.slice(1);if(h==='de'||h==='en')lang(h)};
+lang((navigator.language||'de').startsWith('de')?'de':'en');read();
+addEventListener('hashchange',read);
+for(const a of document.querySelectorAll('.sw a'))a.addEventListener('click',()=>lang(a.hreflang));
+}
+</script>
+</body>
+</html>
