@@ -163,7 +163,7 @@ internal sealed class Hauptfenster : Form
             (_display?.Stand ?? "AshtaPrint ist noch nicht mit OctoPrint verbunden.") +
             "\n\nMit einer passenden Firmware gibt es am Drucker das Menü „AshtaPrint“: alles ausschalten, den Druck bewerten und ein Foto ins Tagebuch legen.",
             Program.Titel, MessageBoxButtons.OK, MessageBoxIcon.Information));
-        var ashtaCam = new ToolStripMenuItem("&AshtaCam einrichten …", null, (_, _) => AshtaCamEinrichten());
+        var ashtaCam = new ToolStripMenuItem("&AshtaCam installieren …", null, (_, _) => AshtaCamEinrichten());
         m.Items.Add(new ToolStripMenuItem("&Hilfe", null, einrichtung, ashtaCam, fehler, display, new ToolStripSeparator(), ueber));
         return m;
     }

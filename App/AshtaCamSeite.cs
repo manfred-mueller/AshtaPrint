@@ -11,7 +11,7 @@ namespace AshtaPrint;
 /// <summary>
 /// Reiter „AshtaCam“ im Tab „Kameras“: zeigt das eigenständige Programm AshtaCam, falls es auf diesem PC ist. AshtaPrint startet es ohne Fenster
 /// („--plugin“), es nennt auf der Standardausgabe die Adresse seiner Oberfläche und endet, sobald seine Eingabe geschlossen wird.
-/// Fehlt es noch, bietet der Reiter an, es einzurichten.
+/// Fehlt es noch, installiert der Reiter auf Klick das mitgelieferte.
 /// </summary>
 internal sealed class AshtaCamSeite : TabPage
 {
@@ -38,7 +38,7 @@ internal sealed class AshtaCamSeite : TabPage
         Controls.Add(_erneut);
         Controls.Add(_text);
         Controls.Add(_angebot);
-        _angebot.Einrichten.Click += async (_, _) => { if ((_paket ?? Waehlen()) is { } q) await EinrichtenAsync(q); };
+        _angebot.Einrichten.Click += async (_, _) => { if (_paket is { } q) await EinrichtenAsync(q); };
         _angebot.Andere.Click += async (_, _) => { if (Waehlen() is { } q) await EinrichtenAsync(q); };
         _angebot.Nein.Click += async (_, _) =>
         {
@@ -70,7 +70,7 @@ internal sealed class AshtaCamSeite : TabPage
         {
             _fenster = f;
             f.SizeChanged += (_, _) => Anhalten();
-            // Gerade heruntergeladen und zurück zu AshtaPrint: Das Paket steht dann schon da.
+            // Inzwischen von Hand gestartet oder installiert: Dann ist es jetzt zu finden.
             f.Activated += async (_, _) => { if (Visible && !_gestartet) await BeginnenAsync(); };
         }
         if (!_gestartet) await BeginnenAsync();
@@ -90,19 +90,37 @@ internal sealed class AshtaCamSeite : TabPage
     {
         _angebot.Visible = true;
         _angebot.BringToFront();
-        var paket = await Task.Run(() => AshtaCamPaket.Suchen(Suchorte()));
+        var da = Finden();
+        var (mit, jetzt, neu) = await Task.Run(() => { var m = Mitgeliefert(); return (m, Fassung(da), Fassung(m)); });
         if (IsDisposed || _richtetEin) return;
-        _paket = paket;
-        _angebot.Zeige(_paket, Finden() is not null);
+        _paket = da is null || AshtaCamPaket.Lohnt(jetzt, neu) ? mit : null;
+        _angebot.Zeige(_paket is null ? null : neu, da is not null, jetzt);
     }
 
-    private static IEnumerable<string> Suchorte()
+    private static string? Mitgeliefert() => AshtaCamPaket.Mitgeliefert(AppContext.BaseDirectory);
+
+    private static Version? Fassung(string? pfad)
     {
-        var hier = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
-        // „Downloads“ hat in .NET keinen Namen und kann auf einem anderen Laufwerk liegen.
-        var downloads = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders", "{374DE290-123F-4565-9164-39C4925E467B}", null) as string
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-        return [downloads, Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), hier, Path.GetDirectoryName(hier) ?? hier];
+        if (pfad is null) return null;
+        try { var v = FileVersionInfo.GetVersionInfo(pfad); return v.FileVersion is null ? null : new(v.FileMajorPart, v.FileMinorPart, v.FileBuildPart, v.FilePrivatePart); }
+        catch (IOException) { return null; }
+    }
+
+    private static string Lesbar(Version? v) => v?.ToString(3) ?? "unbekannter Version";
+
+    /// <summary>Aus dem Setup von AshtaPrint: AshtaCam installieren, wenn es fehlt, oder erneuern, wenn das mitgelieferte neuer ist.</summary>
+    public static void AusSetup()
+    {
+        if (Mitgeliefert() is not { } mit) return;
+        var da = Finden();
+        if (da is null || AshtaCamPaket.Lohnt(Fassung(da), Fassung(mit))) Installieren(mit);
+    }
+
+    private static void Installieren(string quelle)
+    {
+        var pfad = AshtaCamPaket.Einrichten(quelle, Platz, p => FileVersionInfo.GetVersionInfo(p).ProductName == "AshtaCam");
+        using (var k = Registry.CurrentUser.CreateSubKey(@"Software\AshtaCam")) k.SetValue("Pfad", pfad);
+        Startmenue(pfad);
     }
 
     private string? Waehlen()
@@ -118,12 +136,10 @@ internal sealed class AshtaCamSeite : TabPage
         _lauf++;
         Aufraeumen();   // eine ältere Fassung darf beim Ersetzen nicht laufen
         _angebot.Visible = false;
-        Zeige("AshtaCam wird eingerichtet …", knopf: false);
+        Zeige("AshtaCam wird installiert …", knopf: false);
         try
         {
-            var pfad = await Task.Run(() => AshtaCamPaket.Einrichten(quelle, Platz, p => FileVersionInfo.GetVersionInfo(p).ProductName == "AshtaCam"));
-            using (var k = Registry.CurrentUser.CreateSubKey(@"Software\AshtaCam")) k.SetValue("Pfad", pfad);
-            await Task.Run(() => Startmenue(pfad));
+            await Task.Run(() => Installieren(quelle));
             if (IsDisposed) return;
             _gestartet = true;
             await StartenAsync();
@@ -133,7 +149,7 @@ internal sealed class AshtaCamSeite : TabPage
             if (IsDisposed) return;
             _gestartet = false;
             _ = AngebotZeigenAsync();
-            MessageBox.Show(this, "AshtaCam ließ sich nicht einrichten.\n\n" + Klartext.Fuer(ex), Program.Titel, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, "AshtaCam ließ sich nicht installieren.\n\n" + Klartext.Fuer(ex), Program.Titel, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         finally { _richtetEin = false; }
     }
@@ -274,7 +290,7 @@ internal sealed class AshtaCamSeite : TabPage
     {
         private readonly Label _stand = new() { AutoSize = true, MaximumSize = new Size(560, 0), Margin = new Padding(3, 10, 3, 10), UseMnemonic = false };
         private readonly TableLayoutPanel _t = new() { AutoSize = true, ColumnCount = 1 };
-        public Button Einrichten { get; } = new() { Text = "AshtaCam einrichten", AutoSize = true };
+        public Button Einrichten { get; } = new() { Text = "AshtaCam installieren", AutoSize = true };
         public Button Andere { get; } = new() { Text = "Andere Datei wählen …", AutoSize = true };
         public Button Nein { get; } = new() { Text = "Nicht mehr anbieten", AutoSize = true };
 
@@ -287,17 +303,22 @@ internal sealed class AshtaCamSeite : TabPage
             k.Controls.AddRange([Einrichten, Andere, Nein]);
             _t.Controls.Add(k);
             Controls.Add(_t);
-            Zeige(null, false);
+            Zeige(null, false, null);
         }
 
-        public void Zeige(string? paket, bool schonDa)
+        /// <param name="neu">Fassung, die AshtaPrint mitbringt. Null, wenn keine beiliegt oder die vorhandene schon so neu ist.</param>
+        public void Zeige(Version? neu, bool schonDa, Version? jetzt)
         {
-            _stand.Text = paket is null
-                ? "Lade das AshtaCam-Paket herunter und komm hierher zurück. Liegt es unter „Downloads“, findet AshtaPrint es selbst. Auspacken musst du es nicht."
-                : "Gefunden: " + paket + (schonDa ? "\nDamit ersetzt AshtaPrint die jetzige Fassung. Deine Kameraliste bleibt erhalten." : "");
-            Einrichten.Text = paket is null ? "Datei wählen …" : schonDa ? "AshtaCam erneuern" : "AshtaCam einrichten";
-            Andere.Visible = paket is not null;
-            Nein.Text = schonDa ? "Abbrechen" : "Nicht mehr anbieten";
+            _stand.Text = (neu, schonDa) switch
+            {
+                (not null, false) => $"AshtaCam {Lesbar(neu)} liegt AshtaPrint bei. Ein Klick genügt, Internet und Administratorrechte sind dafür nicht nötig.",
+                (not null, true) => $"Auf diesem PC ist AshtaCam {Lesbar(jetzt)}, AshtaPrint bringt {Lesbar(neu)} mit. Deine Kameraliste bleibt beim Erneuern erhalten.",
+                (null, true) => $"AshtaCam {Lesbar(jetzt)} ist schon installiert. Eine neuere Fassung liegt AshtaPrint nicht bei.",
+                _ => "Dieser Fassung von AshtaPrint liegt AshtaCam nicht bei. Hast du ein AshtaCam-Paket, kannst du es hier auswählen.",
+            };
+            Einrichten.Visible = neu is not null;
+            Einrichten.Text = schonDa ? "AshtaCam erneuern" : "AshtaCam installieren";
+            Nein.Text = schonDa ? "Zurück" : "Nicht mehr anbieten";
             PerformLayout();
         }
 

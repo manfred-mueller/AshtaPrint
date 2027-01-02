@@ -18,6 +18,10 @@
 #if !FileExists(AddBackslash(SourcePath) + "..\ausgabe\publish\go2rtc\go2rtc.exe")
   #error go2rtc.exe fehlt, ohne sie geht das Livebild nicht.
 #endif
+#if !FileExists(AddBackslash(SourcePath) + "..\ausgabe\publish\AshtaCam\AshtaCam.exe")
+  #error AshtaCam fehlt. Bitte publish-release.ps1 benutzen.
+#endif
+#define AshtaCamVersion RemoveFileExt(GetVersionNumbersString(AddBackslash(SourcePath) + "..\ausgabe\publish\AshtaCam\AshtaCam.exe"))
 ; Die vierte Stelle ist die Buildnummer, sie steht nur in den Dateiversionen.
 #define MyAppFileVersion GetVersionNumbersString(AddBackslash(SourcePath) + MyAppExeSource)
 #if Pos(MyAppVersion + ".", MyAppFileVersion) != 1
@@ -84,10 +88,23 @@ en.GcodeTyp=G-code file
 de.Beschreibung=Prüft G-Code vor dem Druck und arbeitet mit OctoPrint zusammen.
 en.Beschreibung=Checks G-code before printing and works with OctoPrint.
 
+de.AshtaCamGruppe=Kameras:
+en.AshtaCamGruppe=Cameras:
+de.AshtaCamHaken=AshtaCam {#AshtaCamVersion} mitinstallieren (Kameras steuern)
+en.AshtaCamHaken=Also install AshtaCam {#AshtaCamVersion} (control cameras, German only)
+de.AshtaCamLaeuft=AshtaCam wird installiert …
+en.AshtaCamLaeuft=Installing AshtaCam …
+de.AshtaCamWeg=Auch AshtaCam entfernen?%n%nEs ist ein eigenes Programm und läuft auch ohne {#MyAppName}. Deine Kameraliste bleibt in jedem Fall erhalten.
+en.AshtaCamWeg=Remove AshtaCam as well?%n%nIt is a separate program and also works without {#MyAppName}. Your camera list is kept either way.
+
 [Files]
 Source: "{#MyAppExeSource}"; DestDir: "{app}"; Flags: ignoreversion{#Signatur}
 ; Livebild: fremdes Programm (MIT-Lizenz, Text liegt bei), deshalb unverändert und ohne eigene Signatur.
 Source: "..\ausgabe\publish\go2rtc\*"; DestDir: "{app}\go2rtc"; Flags: ignoreversion recursesubdirs
+
+; AshtaCam: liegt immer bei, damit der Tab „Kameras“ es auch später installieren kann. go2rtc nimmt es von AshtaPrint.
+Source: "..\ausgabe\publish\AshtaCam\AshtaCam.exe"; DestDir: "{app}\AshtaCam"; Flags: ignoreversion{#Signatur}
+Source: "..\ausgabe\publish\AshtaCam\LICENSE.txt"; DestDir: "{app}\AshtaCam"; Flags: ignoreversion
 
 ; Erweiterung für Cura, zum Hineinziehen in das Cura-Fenster.
 Source: "..\ausgabe\publish\Cura\*"; DestDir: "{app}\Cura"; Flags: ignoreversion
@@ -113,6 +130,7 @@ Root: HKLM; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueN
 ; Öffnet schon ein anderes Programm diese Dateien, ist der Haken nicht gesetzt.
 Name: "gcode"; Description: "{cm:GcodeOeffnen}"; GroupDescription: "{cm:GcodeGruppe}"; Check: not GcodeBelegt
 Name: "gcodestatt"; Description: "{cm:GcodeStatt}"; GroupDescription: "{cm:GcodeGruppe}"; Flags: unchecked; Check: GcodeBelegt
+Name: "ashtacam"; Description: "{cm:AshtaCamHaken}"; GroupDescription: "{cm:AshtaCamGruppe}"
 ; Ohne "Flags: unchecked", sonst fehlt das Symbol bei stiller Installation.
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
@@ -121,6 +139,9 @@ Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
+; Im Konto des Benutzers, nicht als Administrator. Ist schon eine gleiche oder neuere Fassung da, passiert nichts.
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--ashtacam-installieren{code:Still}"; StatusMsg: "{cm:AshtaCamLaeuft}"; \
+    Flags: runasoriginaluser; Tasks: ashtacam
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; \
     Flags: nowait postinstall skipifsilent
 
@@ -128,6 +149,11 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}
 ; Deinstallieren bewusst erhalten.
 
 [Code]
+function Still(Param: String): String;
+begin
+  if WizardSilent then Result := ' --still' else Result := '';
+end;
+
 const
   Klassen = 'Software\Classes\';
   Merker = 'Software\{#MyAppName}\VorherigeZuordnung';
@@ -189,10 +215,28 @@ begin
   end;
 end;
 
+{ Nur die Fassung am festen Platz. Hat jemand AshtaCam selbst woanders abgelegt, geht das AshtaPrint nichts an. }
+procedure AshtaCamEntfernen;
+var
+  Ordner, Pfad: String;
+begin
+  { Still, zum Beispiel über WinGet: nicht fragen und AshtaCam behalten. }
+  if UninstallSilent then exit;
+  Ordner := ExpandConstant('{localappdata}\Programs\AshtaCam');
+  if not FileExists(Ordner + '\AshtaCam.exe') then exit;
+  if MsgBox(CustomMessage('AshtaCamWeg'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) <> IDYES then exit;
+  DelTree(Ordner, True, True, True);
+  DeleteFile(ExpandConstant('{userprograms}\AshtaCam.lnk'));
+  if RegQueryStringValue(HKCU, 'Software\AshtaCam', 'Pfad', Pfad) and (CompareText(Pfad, Ordner + '\AshtaCam.exe') = 0) then
+    RegDeleteValue(HKCU, 'Software\AshtaCam', 'Pfad');
+  RegDeleteKeyIfEmpty(HKCU, 'Software\AshtaCam');
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep <> usUninstall then exit;
   Zuruecknehmen('.gcode');
   Zuruecknehmen('.gco');
   RegDeleteKeyIfEmpty(HKLM, Merker);
+  AshtaCamEntfernen;
 end;

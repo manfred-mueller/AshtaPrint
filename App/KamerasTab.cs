@@ -58,7 +58,7 @@ internal sealed class KamerasTab : TabPage
                 _reiter.SelectedIndex = 0;
                 s.Dispose();
                 Kopf();
-                MessageBox.Show(this, "In Ordnung. Falls du es dir anders überlegst, steht es unter „Hilfe > AshtaCam einrichten …“.", Program.Titel, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, "In Ordnung. Falls du es dir anders überlegst, steht es unter „Hilfe > AshtaCam installieren …“.", Program.Titel, MessageBoxButtons.OK, MessageBoxIcon.Information);
             });
         };
         _reiter.TabPages.Add(s);

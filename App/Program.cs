@@ -5,9 +5,12 @@ internal static class Program
     /// <summary>Anzeigename. Wird das Programm umbenannt, genügt für die Oberfläche diese Zeile.</summary>
     public const string Titel = "AshtaPrint";
 
+    private const string AshtaCamInstallieren = "--ashtacam-installieren";
+
     [STAThread]
     private static void Main(string[] args)
     {
+        if (args is [AshtaCamInstallieren, ..]) { AshtaCamAusSetup(still: args.Contains("--still")); return; }
         var datei = Einzelstart.Datei(args);
         using var platz = Einzelstart.Belegen();
         // Antwortet das laufende Fenster nicht, startet AshtaPrint eben noch einmal.
@@ -21,5 +24,20 @@ internal static class Program
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.SetColorMode(SystemColorMode.System);   // hell/dunkel wie Windows
         Application.Run(new Hauptfenster(datei));
+    }
+
+    /// <summary>
+    /// Ruft das Setup auf, wenn der Haken für AshtaCam gesetzt ist. Es läuft im Konto des Benutzers, weil AshtaCam dorthin gehört.
+    /// AshtaPrint selbst ist dann schon installiert, ein Fehler hier bricht deshalb nichts ab.
+    /// </summary>
+    private static void AshtaCamAusSetup(bool still)
+    {
+        try { AshtaCamSeite.AusSetup(); }
+        catch (Exception ex)
+        {
+            Environment.ExitCode = 1;
+            if (!still) MessageBox.Show("AshtaCam ließ sich nicht installieren.\n\n" + Kern.Klartext.Fuer(ex) +
+                "\n\nAshtaPrint ist davon nicht betroffen. Nachholen kannst du es dort im Tab „Kameras“, Reiter „AshtaCam“.", Titel, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
     }
 }

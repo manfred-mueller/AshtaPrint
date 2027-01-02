@@ -2,27 +2,27 @@ using System.IO.Compression;
 
 namespace AshtaPrint.Kern;
 
-/// <summary>Findet das heruntergeladene AshtaCam, als ZIP oder entpackt, und legt es an seinen festen Platz.</summary>
+/// <summary>Legt AshtaCam an seinen festen Platz, aus dem Setup von AshtaPrint oder aus einem eigenen Paket (ZIP oder entpackt).</summary>
 public static class AshtaCamPaket
 {
     public const string Programm = "AshtaCam.exe";
     private static readonly string Baustein = Path.Combine("go2rtc", "go2rtc.exe");
 
-    /// <summary>Das neueste Paket in diesen Ordnern oder null. Tiefer als zwei Ebenen wird nicht gesucht.</summary>
-    public static string? Suchen(IEnumerable<string> ordner)
+    /// <summary>Das AshtaCam, das dem Setup von AshtaPrint beilag, oder null. go2rtc teilen sich beide, deshalb liegt es nur einmal da.</summary>
+    /// <param name="ordner">Ordner von AshtaPrint.exe.</param>
+    public static string? Mitgeliefert(string ordner)
     {
-        var funde = new List<FileInfo>();
-        foreach (var o in ordner.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            try
-            {
-                funde.AddRange(new DirectoryInfo(o).EnumerateFiles("AshtaCam*.zip"));
-                foreach (var u in new DirectoryInfo(o).EnumerateDirectories("AshtaCam*"))
-                    funde.AddRange(new[] { Path.Combine(u.FullName, Programm), Path.Combine(u.FullName, "AshtaCam", Programm) }.Where(Vollstaendig).Select(p => new FileInfo(p)));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* dann eben ohne diesen Ordner */ }
-        }
-        return funde.OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()?.FullName;
+        var p = Path.Combine(ordner, "AshtaCam", Programm);
+        return File.Exists(p) && BausteinVon(p) is not null ? p : null;
+    }
+
+    /// <summary>Ist etwas zu tun? Eine gleiche oder neuere Fassung bleibt, wie sie ist. Ohne lesbare Versionen auch.</summary>
+    public static bool Lohnt(Version? vorhanden, Version? neu) => neu is not null && vorhanden is not null && neu > vorhanden;
+
+    private static string? BausteinVon(string programm)
+    {
+        var o = Path.GetDirectoryName(Path.GetFullPath(programm))!;
+        return new[] { o, Path.GetDirectoryName(o) ?? o }.Select(x => Path.Combine(x, "go2rtc")).FirstOrDefault(x => File.Exists(Path.Combine(x, "go2rtc.exe")));
     }
 
     /// <summary>Ersetzt eine ältere Fassung am selben Platz erst, wenn die neue vollständig da und geprüft ist.</summary>
@@ -38,7 +38,7 @@ public static class AshtaCamPaket
         try
         {
             if (Path.GetExtension(quelle).Equals(".zip", StringComparison.OrdinalIgnoreCase)) Auspacken(quelle, neu);
-            else Kopieren(Path.GetDirectoryName(Path.GetFullPath(quelle))!, neu);
+            else Kopieren(quelle, neu);
             if (!Vollstaendig(Path.Combine(neu, Programm)) || !echt(Path.Combine(neu, Programm)))
                 throw new InvalidOperationException("Das ist kein vollständiges AshtaCam-Paket.");
             if (Directory.Exists(ziel)) Verschieben(ziel, alt);
@@ -72,11 +72,14 @@ public static class AshtaCamPaket
     }
 
     // Nur was zu AshtaCam gehört: Die Datei kann lose zwischen anderen Downloads liegen.
-    private static void Kopieren(string von, string ziel)
+    private static void Kopieren(string programm, string ziel)
     {
+        var von = Path.GetDirectoryName(Path.GetFullPath(programm))!;
+        var baustein = BausteinVon(programm) ?? throw new InvalidOperationException("Das ist kein vollständiges AshtaCam-Paket.");
         Directory.CreateDirectory(Path.Combine(ziel, "go2rtc"));
-        foreach (var d in new[] { Programm, "LICENSE.txt", Baustein, Path.Combine("go2rtc", "LICENSE.txt") })
-            if (File.Exists(Path.Combine(von, d))) File.Copy(Path.Combine(von, d), Path.Combine(ziel, d));
+        foreach (var (q, z) in new[] { (Path.Combine(von, Programm), Programm), (Path.Combine(von, "LICENSE.txt"), "LICENSE.txt"),
+            (Path.Combine(baustein, "go2rtc.exe"), Baustein), (Path.Combine(baustein, "LICENSE.txt"), Path.Combine("go2rtc", "LICENSE.txt")) })
+            if (File.Exists(q)) File.Copy(q, Path.Combine(ziel, z));
     }
 
     /// <summary>Ein eben beendetes Programm und der Virenscanner halten Dateien noch kurz fest.</summary>

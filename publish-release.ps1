@@ -126,6 +126,30 @@ if (-not $DryRun) {
     Invoke-Tool { gh auth status } "GitHub CLI ist nicht angemeldet. Bitte 'gh auth login' ausfuehren"
 }
 
+# --- AshtaCam suchen --------------------------------------------------------
+# AshtaCam hat noch kein eigenes Repository. Welches Paket ins Setup kommt, steht in
+# Installer\AshtaCam.txt. Einmal gefunden, liegt eine Kopie unter Pakete (nicht im Repository).
+$camInfo = Get-Content 'Installer\AshtaCam.txt' -Raw -Encoding utf8
+$camName = [regex]::Match($camInfo, '(?m)^Datei:\s*(\S+)').Groups[1].Value
+$camHash = [regex]::Match($camInfo, '(?m)^SHA256:\s*([0-9a-fA-F]{64})').Groups[1].Value
+if (-not $camName -or -not $camHash) { throw 'Installer\AshtaCam.txt ist unvollstaendig.' }
+
+$camZip = Join-Path $PSScriptRoot "Pakete\$camName"
+$camOrte = @(
+    $camZip
+    (Join-Path $env:USERPROFILE "Downloads\$camName")
+)
+$camOrte += Get-PSDrive -PSProvider FileSystem | ForEach-Object { "$($_.Root)3D-Print\$camName" }
+$camFund = $camOrte | Where-Object { (Test-Path $_) -and (Get-FileHash $_ -Algorithm SHA256).Hash -eq $camHash } | Select-Object -First 1
+if (-not $camFund) {
+    throw "Das Paket $camName fehlt oder ist eine andere Fassung. Gesucht wurde hier:`n  " + ($camOrte -join "`n  ")
+}
+if ($camFund -ne $camZip) {
+    New-Item -ItemType Directory -Force 'Pakete' | Out-Null
+    Copy-Item $camFund $camZip -Force
+}
+Write-Host "AshtaCam: $camName" -ForegroundColor Cyan
+
 # --- 1. Version ermitteln ---------------------------------------------------
 $project = Get-Content 'App\App.csproj' -Raw -Encoding utf8
 $version = [regex]::Match($project, '<Version>(\d+\.\d+\.\d+)</Version>').Groups[1].Value
@@ -215,6 +239,16 @@ if (-not $exeVersion.StartsWith("$version.")) {
 }
 $build = $exeVersion.Split('.')[-1]
 Write-Host "Build:   $build" -ForegroundColor Cyan
+
+# AshtaCam dazulegen. go2rtc haben beide Programme, im Setup genuegt es einmal.
+Expand-Archive -Path $camZip -DestinationPath 'ausgabe\AshtaCam-Paket'
+$camVon = (Get-ChildItem 'ausgabe\AshtaCam-Paket' -Recurse -Filter 'AshtaCam.exe' | Select-Object -First 1).DirectoryName
+if (-not $camVon) { throw "In $camName steckt kein AshtaCam." }
+if ((Get-FileHash "$camVon\go2rtc\go2rtc.exe").Hash -ne (Get-FileHash 'ausgabe\publish\go2rtc\go2rtc.exe').Hash) {
+    throw 'AshtaCam und AshtaPrint bringen verschiedene Fassungen von go2rtc mit. Sie muessen gleich sein.'
+}
+New-Item -ItemType Directory -Force 'ausgabe\publish\AshtaCam' | Out-Null
+Copy-Item "$camVon\AshtaCam.exe", "$camVon\LICENSE.txt" 'ausgabe\publish\AshtaCam'
 
 Write-Host "`nBaue das Setup..." -ForegroundColor Cyan
 $isccArgs = @("/DMyAppVersion=$version")

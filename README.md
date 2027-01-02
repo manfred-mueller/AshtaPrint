@@ -24,6 +24,7 @@ Du brauchst einen PC mit 64-Bit-Windows und ein laufendes OctoPrint im selben Ne
 
 1. Lade unter [Neueste Version](https://github.com/manfred-mueller/AshtaPrint/releases/latest) die Datei `AshtaPrint-Setup-….exe` herunter.
 2. Starte sie und folge dem Setup. Es braucht Administratorrechte, weil AshtaPrint für alle Benutzer installiert wird.
+3. Mit dem Haken **AshtaCam mitinstallieren** kommt das Programm zum [Steuern von Kameras](#kameras-steuern-mit-ashtacam) gleich mit.
 
 Beim ersten Start zeigt die **Einrichtungshilfe**, ob Cura und OctoPrint bereit sind, und hilft beim fehlenden Teil weiter. Du findest sie später unter **Hilfe > Einrichtungshilfe …**.
 
@@ -106,6 +107,12 @@ Im Tab **Kameras** hakst du oben an, welche Livebilder du sehen willst. Ein Dopp
 
 Die Kamera muss H.264 oder JPG senden. Sendet sie H.265, zeigt **In VLC öffnen** unter **Kameras …** das unveränderte Bild im [VLC media player](https://www.videolan.org), falls er installiert ist.
 
+### Kameras steuern mit AshtaCam
+
+AshtaCam findet Netzwerkkameras und USB-Webcams selbst. Kameras mit yi-hack kannst du damit schalten und gemeinsam einrichten. Es ist ein eigenes Programm im Startmenü und erscheint zugleich in AshtaPrint unter **Kameras > AshtaCam**.
+
+Hast du es beim Setup nicht mitinstalliert, klicke dort auf **AshtaCam installieren**. Eine gleiche oder neuere Fassung auf dem PC lässt das Setup von AshtaPrint unverändert. AshtaCam gehört immer nur zu deinem Windows-Konto.
+
 ### Sicherheit
 
 Bei einer http-Adresse gehen Bild und je nach Kamera auch das Passwort unverschlüsselt durch dein Heimnetz. Nimm dafür kein Passwort, das du woanders verwendest.
@@ -145,6 +152,7 @@ Während des Drucks zeigt das Display außerdem Fortschritt und Restzeit aus Ash
 - `App`: Fenster (WinForms, WebView2)
 - `App/go2rtc`: Seite und Einstellungen für das Livebild. Das Programm [go2rtc](https://github.com/AlexxIT/go2rtc) (MIT-Lizenz, © 2022 Alexey Khit) holt der erste Bau von GitHub und prüft es anhand der Prüfsumme.
 - `Cura`: Erweiterung für Cura (Python). Der Bau packt sie zu `AshtaPrint.curapackage`. Sie steht wie Cura unter der [LGPL 3](Cura/files/plugins/AshtaPrint/LICENSE), alles andere unter der GPL 2.
+- `Installer/AshtaCam.txt`: Name und Prüfsumme des AshtaCam-Pakets, das ins Setup kommt. Das ZIP selbst ist nicht im Repository. Das Bauskript sucht es unter `Pakete`, in deinen Downloads und im Ordner `3D-Print` jedes Laufwerks und merkt sich eine Kopie unter `Pakete`.
 - `Tests`: `dotnet test Tests`
 
 „Ashta“ ist Sanskrit für „acht“. Das Logo ist ein Kalmar: acht Arme für den Namen, und zwei Fangarme für die KI, die genau einen Vorschlag reicht.
